@@ -42,7 +42,13 @@ export interface Database {
         Row: WeddingExperience & { vendor_id: string }
         Insert: Partial<WeddingExperience> & { vendor_id: string }
         Update: Partial<WeddingExperience>
-        Relationships: []
+        Relationships: [{
+          foreignKeyName: 'vendor_wedding_experience_vendor_id_fkey'
+          columns: ['vendor_id']
+          isOneToOne: true
+          referencedRelation: 'vendors'
+          referencedColumns: ['id']
+        }]
       }
       vendor_category_memberships: {
         Row: { vendor_id: string; category_id: string }

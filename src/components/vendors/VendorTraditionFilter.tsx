@@ -1,4 +1,4 @@
-import { weddingTraditions } from '@/lib/vendors/traditions'
+import { directoryTraditions } from '@/lib/vendors/traditions'
 
 export default function VendorTraditionFilter({ path, tradition, filters }: {
   path: string
@@ -13,7 +13,7 @@ export default function VendorTraditionFilter({ path, tradition, filters }: {
         <select id="wedding-tradition" name="tradition" defaultValue={tradition ?? ''}
           className="min-h-11 w-full min-w-0 rounded-xl border border-border-soft bg-white px-3 text-base text-ink sm:max-w-xs">
           <option value="">All traditions</option>
-          {weddingTraditions.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          {directoryTraditions.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         </select>
         <button className="min-h-11 rounded-xl bg-plum px-4 text-sm font-semibold text-white" type="submit">Apply filter</button>
       </div>

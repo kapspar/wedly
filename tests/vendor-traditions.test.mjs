@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { safeRedirect } from '../src/lib/auth/redirect.ts'
-import { directoryHref, directoryPattern, directorySearch, selectedTraditions, traditionFilter } from '../src/lib/vendors/traditions.ts'
+import { canonicalTraditionHref, matchingTraditions, directoryHref, directoryPattern, directorySearch, selectedTraditions, traditionFilter } from '../src/lib/vendors/traditions.ts'
 
 test('Tamil Hindu and Tamil Catholic are distinct explicit claims', () => {
   assert.deepEqual(selectedTraditions(['tamil-catholic', 'tamil-hindu']), [
@@ -25,4 +25,20 @@ test('the login return path keeps local routes and rejects unsupported input', (
   for (const value of [null, '', 'https://example.invalid', 'vendors', '/bad\npath', '/bad\\path']) {
     assert.equal(safeRedirect(value), '/dashboard')
   }
+})
+
+test('legacy tradition URLs redirect with other filters and canonical links stay stable', () => {
+  assert.equal(canonicalTraditionHref('/vendors', { tradition: 'hindu', q: 'Wedding & Co.' }),
+    '/vendors?tradition=tamil-hindu&q=Wedding+%26+Co.')
+  assert.equal(canonicalTraditionHref('/vendors/photographers', { tradition: 'christian', city: 'Ajax' }),
+    '/vendors/photographers?tradition=tamil-christian&city=Ajax')
+  assert.equal(canonicalTraditionHref('/vendors', { tradition: 'tamil-christian' }), undefined)
+  assert.equal(directoryHref('/vendors', { tradition: 'christian' }), '/vendors?tradition=tamil-christian')
+})
+
+test('Tamil Christian searches both denominations while claims stay distinct', () => {
+  assert.deepEqual(matchingTraditions('tamil-christian'), ['tamil-christian', 'tamil-catholic'])
+  assert.deepEqual(matchingTraditions('tamil-catholic'), ['tamil-catholic'])
+  assert.deepEqual(matchingTraditions('tamil-hindu'), ['tamil-hindu'])
+  assert.deepEqual(selectedTraditions(['tamil-christian']), [['tamil-christian', 'Tamil Christian (other denominations)']])
 })

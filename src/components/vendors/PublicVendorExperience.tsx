@@ -1,4 +1,5 @@
-import { selectedTraditions } from '@/lib/vendors/traditions'
+import Link from 'next/link'
+import { directoryHref, selectedTraditions } from '@/lib/vendors/traditions'
 import { categoryExperienceEntries, experienceOptions, type ExperienceCategory, type WeddingExperience } from '@/lib/vendors/wedding-experience'
 
 export default function PublicVendorExperience({ experience, categories }: {
@@ -19,7 +20,7 @@ export default function PublicVendorExperience({ experience, categories }: {
       <h2 className="font-[family-name:var(--font-heading)] text-xl text-ink">Wedding experience</h2>
       <p className="text-sm text-muted">Reported by the vendor</p>
       {traditions.length > 0 && <ul aria-label="Specific wedding traditions" className="flex flex-wrap gap-2">
-        {traditions.map(([key, label]) => <li key={key} className="rounded-full bg-primary-soft px-3 py-1 text-sm font-medium text-plum">{label}</li>)}
+        {traditions.map(([key, label]) => <li key={key} className="rounded-full bg-primary-soft px-3 py-1 text-sm font-medium text-plum"><Link href={directoryHref('/vendors', { tradition: key })}>{label}</Link></li>)}
       </ul>}
       {cultures.length > 0 && <p className="text-sm text-ink"><strong>Cultural traditions</strong><br />{cultures.join(' · ')}</p>}
       {ceremonies.length > 0 && <p className="text-sm text-ink"><strong>Religious and ceremony traditions</strong><br />{ceremonies.join(' · ')}</p>}

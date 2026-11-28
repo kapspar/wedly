@@ -1,5 +1,6 @@
+import { redirect } from 'next/navigation'
 import VendorTraditionFilter from '@/components/vendors/VendorTraditionFilter'
-import { directoryHref, directoryPattern, directorySearch, traditionFilter } from '@/lib/vendors/traditions'
+import { canonicalTraditionHref, directoryHref, directoryPattern, directorySearch, matchingTraditions, traditionFilter } from '@/lib/vendors/traditions'
 import { publicVendorMapEnabled } from '@/lib/feature-flags'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
@@ -19,6 +20,8 @@ export default async function VendorsPage({
   searchParams: Promise<{ q?: string; city?: string; serves?: string; tradition?: string }>
 }) {
   const params = await searchParams
+  const canonicalHref = canonicalTraditionHref('/vendors', params)
+  if (canonicalHref) redirect(canonicalHref)
   const supabase = await createClient()
 
   const [{ data: categories }, { data: allCities }, { data: regionVendors }] = await Promise.all([
@@ -37,16 +40,17 @@ export default async function VendorsPage({
   const tradition = traditionFilter(params.tradition)
   const q = directorySearch(params.q)
   const cityPattern = directoryPattern(params.city)
-  const source = () => tradition
-    ? supabase.rpc('vendors_with_tradition', { p_tradition: tradition })
-    : supabase.from('vendors')
-  let vendorQuery = source()
-    .select('*, vendor_categories!vendors_category_id_fkey(name), vendor_photos(storage_path,sort_order)')
+  const source = () => supabase.from('vendors')
+  let vendorQuery = (tradition
+    ? source().select('*, vendor_categories!vendors_category_id_fkey(name), vendor_photos(storage_path,sort_order), vendor_wedding_experience!inner(vendor_id)')
+    : source().select('*, vendor_categories!vendors_category_id_fkey(name), vendor_photos(storage_path,sort_order)'))
     .eq('is_published', true)
     .order('is_featured', { ascending: false })
     .order('priority')
     .order('name')
 
+  if (tradition) vendorQuery = vendorQuery.eq('is_claimed', true)
+    .overlaps('vendor_wedding_experience.traditions', matchingTraditions(tradition))
   if (q) vendorQuery = vendorQuery.or(q)
   if (cityPattern) vendorQuery = vendorQuery.ilike('city', cityPattern)
   if (typeof params.serves === 'string' && params.serves) vendorQuery = vendorQuery.contains('service_areas', [params.serves])
@@ -60,12 +64,16 @@ export default async function VendorsPage({
   let vendors = queriedVendors
   let loadFailed = false
   if (vendorError) {
-    let fallbackQuery = source().select('*')
+    let fallbackQuery = (tradition
+      ? source().select('*, vendor_wedding_experience!inner(vendor_id)')
+      : source().select('*'))
       .eq('is_published', true)
       .order('is_featured', { ascending: false })
       .order('priority')
       .order('name')
 
+    if (tradition) fallbackQuery = fallbackQuery.eq('is_claimed', true)
+      .overlaps('vendor_wedding_experience.traditions', matchingTraditions(tradition))
     if (q) fallbackQuery = fallbackQuery.or(q)
     if (cityPattern) fallbackQuery = fallbackQuery.ilike('city', cityPattern)
     if (typeof params.serves === 'string' && params.serves) fallbackQuery = fallbackQuery.contains('service_areas', [params.serves])
