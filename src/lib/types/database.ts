@@ -152,6 +152,9 @@ export interface Database {
           custom_label: string | null
           event_date: string | null
           event_time: string | null
+          event_end_time: string | null
+          guest_visible: boolean
+          itinerary_revision: number
           venue_name: string | null
           notes: string | null
           sort_order: number
@@ -164,6 +167,8 @@ export interface Database {
           custom_label?: string | null
           event_date?: string | null
           event_time?: string | null
+          event_end_time?: string | null
+          guest_visible?: boolean
           venue_name?: string | null
           notes?: string | null
           sort_order?: number
@@ -174,6 +179,8 @@ export interface Database {
           custom_label?: string | null
           event_date?: string | null
           event_time?: string | null
+          event_end_time?: string | null
+          guest_visible?: boolean
           venue_name?: string | null
           notes?: string | null
           sort_order?: number
@@ -913,6 +920,11 @@ export interface Database {
     }
     Views: Record<string, never>
     Functions: {
+      get_itinerary_link: { Args: { p_wedding: string }; Returns: string | null }
+      create_itinerary_link: { Args: { p_wedding: string }; Returns: string | null }
+      revoke_itinerary_link: { Args: { p_wedding: string }; Returns: boolean }
+      get_shared_itinerary: { Args: { p_token: string }; Returns: Json }
+
       vendors_with_tradition: { Args: { p_tradition: string }; Returns: Database['public']['Tables']['vendors']['Row'][] }
       attach_vendor_photo: { Args: { p_vendor_id: string; p_owner_id: string; p_slot: number; p_path: string }; Returns: string | null }
       reorder_vendor_portfolio: { Args: { p_vendor_id: string; p_owner_id: string; p_current: string[]; p_order: string[] }; Returns: string }

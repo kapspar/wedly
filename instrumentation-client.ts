@@ -14,6 +14,8 @@ if (token && host) {
     mask_all_text: true,
     mask_all_element_attributes: true,
     before_send: (event) => {
+      // Guest schedule links carry a capability in the fragment. Do not capture those visits.
+      if (window.location.pathname.replace(/\/$/, '') === '/itinerary/shared') return null
       // Keep search terms and other URL query parameters out of analytics.
       if (event?.properties) {
         for (const key of ['$current_url', '$referrer', '$initial_referrer']) {

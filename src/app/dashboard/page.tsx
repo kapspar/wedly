@@ -2,7 +2,6 @@ import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import {
   Heart,
-  Calendar,
   DollarSign,
   Bookmark,
   MessageSquare,
@@ -18,7 +17,8 @@ import { createClient } from '@/lib/supabase/server'
 import Navbar from '@/components/layout/Navbar'
 import Footer from '@/components/layout/Footer'
 import Card from '@/components/ui/Card'
-import { daysUntil, formatCurrency } from '@/lib/utils'
+import WeddingCountdown from '@/components/weddings/WeddingCountdown'
+import { formatCurrency } from '@/lib/utils'
 
 export const metadata = { title: 'Dashboard' }
 
@@ -59,7 +59,6 @@ export default async function DashboardPage() {
     supabase.from('guest_list').select('party_size').eq('wedding_id', wedding.id),
   ])
 
-  const countdown = daysUntil(wedding.wedding_date)
   const totalBudget = budgetData?.filter(b=>b.is_enabled).reduce((sum, b) => sum + Number(b.budgeted), 0) ?? 0
   const trackedPaid = (commitments??[]).filter(c=>budgetData?.some(b=>b.id===c.category_id && b.is_enabled)).reduce((sum,c)=>sum+Number(c.paid_amount),0)
   const totalSpent = (budgetData?.filter(b=>b.is_enabled).reduce((sum,b)=>sum+Number(b.spent),0)??0)+trackedPaid
@@ -106,15 +105,11 @@ export default async function DashboardPage() {
             <span className="text-xs text-muted">{partnerJoined ? 'Your planning workspace is shared.' : 'You can invite your partner now or later.'}</span>
           </div>
 
+          {wedding.wedding_date && <WeddingCountdown date={wedding.wedding_date} created={wedding.created_at}
+            initialNow={new Date().toISOString()} weddingType={wedding.wedding_type} names={[wedding.partner1_name, wedding.partner2_name]} />}
+
           {/* Stats */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-            {countdown !== null && countdown > 0 && (
-              <Card className="p-5 text-center">
-                <Calendar className="h-6 w-6 text-primary mx-auto mb-2" />
-                <p className="text-2xl font-bold text-ink">{countdown}</p>
-                <p className="text-xs text-muted">days to go</p>
-              </Card>
-            )}
+          <div className="mb-8 grid grid-cols-2 gap-4 sm:grid-cols-3">
             <Card className="p-5 text-center">
               <DollarSign className="h-6 w-6 text-primary mx-auto mb-2" />
               <p className="text-lg font-bold text-ink">{formatCurrency(totalSpent)}</p>
@@ -176,7 +171,7 @@ export default async function DashboardPage() {
               <div className="flex items-center justify-between mb-4">
                 <h2 className="font-[family-name:var(--font-heading)] text-lg text-ink flex items-center gap-2">
                   <CalendarDays className="h-5 w-5 text-primary" />
-                  Wedding Events
+                  Wedding itinerary
                 </h2>
                 <Link href="/events" className="text-xs text-primary hover:text-plum flex items-center gap-1">
                   Manage <ArrowRight className="h-3 w-3" />
@@ -320,7 +315,7 @@ export default async function DashboardPage() {
               { href: '/vendors', label: 'Browse Vendors', icon: Heart },
               { href: '/saved', label: 'Vendor Shortlist', icon: Bookmark },
               { href: '/budget', label: 'Budget', icon: DollarSign },
-              { href: '/events', label: 'Events', icon: CalendarDays },
+              { href: '/events', label: 'Itinerary', icon: CalendarDays },
               { href: '/guests', label: 'Guest List', icon: Users },
               { href: '/plans', label: 'Plan Templates', icon: Sparkles },
               { href: '/wedding/partner', label: 'Plan Together', icon: Users },
