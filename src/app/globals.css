@@ -34,3 +34,14 @@ body {
 h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading); }
 ::selection { background: #E8D2E6; color: #322634; }
 :focus-visible { outline: 2px solid #893D87; outline-offset: 3px; }
+
+@keyframes wedding-countdown-arrive {
+  from { left: var(--marker-start); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .wedding-countdown-marker {
+    animation: wedding-countdown-arrive 900ms ease-out backwards;
+    transition: left 450ms ease-out;
+  }
+}
