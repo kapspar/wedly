@@ -1,3 +1,4 @@
+import { directoryHref, selectedTraditions } from '@/lib/vendors/traditions'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { ChevronLeft, MapPin, Globe, Phone, Mail, ExternalLink, AtSign } from 'lucide-react'
@@ -67,6 +68,11 @@ export default async function VendorPage({ params, searchParams }: Props) {
   const { data: experience } = vendor.is_claimed
     ? await supabase.from('vendor_wedding_experience').select('traditions,cultures,ceremonies,notes,category_details').eq('vendor_id', vendor.id).maybeSingle()
     : { data: null }
+  const { data: researchedTraditions, error: researchError } = vendor.is_published
+    ? await supabase.from('vendor_tradition_research')
+      .select('tradition,evidence_url,evidence_note').eq('vendor_id', vendor.id).order('tradition')
+    : { data: null, error: null }
+  if (researchError) console.error('Vendor tradition research lookup failed:', researchError.code, researchError.message)
   const experienceCategories = categoryRow ? [categoryRow] : []
   if (experience && Object.keys(experience.category_details).length) {
     const { data: memberships } = await supabase.from('vendor_category_memberships').select('category_id').eq('vendor_id', vendor.id)
@@ -291,6 +297,24 @@ export default async function VendorPage({ params, searchParams }: Props) {
               )}
 
               {experience && <PublicVendorExperience experience={experience} categories={experienceCategories} />}
+              {!!researchedTraditions?.length && (
+                <Card className="space-y-4 p-6 sm:p-8">
+                  <h2 className="font-[family-name:var(--font-heading)] text-xl text-ink">Wedding tradition research</h2>
+                  <p className="text-sm text-muted">Based on public sources reviewed by PlanWedly.</p>
+                  <ul className="space-y-3">
+                    {researchedTraditions.map(({ tradition, evidence_url, evidence_note }) => {
+                      const label = selectedTraditions([tradition])[0]?.[1] ?? tradition
+                      return (
+                        <li key={tradition} className="space-y-1 text-sm">
+                          <Link className="font-medium text-plum hover:underline" href={directoryHref('/vendors', { tradition })}>{label}</Link>
+                          <p className="text-ink">{evidence_note}</p>
+                          <a className="text-primary underline" href={evidence_url}>View source</a>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </Card>
+              )}
               {listingBadges?.premiumPreview && premiumContent && <PremiumVendorDetails data={premiumContent as PremiumData}/>}
               {listingBadges?.premiumPreview && !!calendarEntries?.length && <VendorAvailabilityCalendar initialEntries={calendarEntries} />}
 

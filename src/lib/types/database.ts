@@ -38,6 +38,12 @@ export interface Database {
         Update: { email?: string; expires_at?: string; accepted_at?: string | null }
         Relationships: []
       }
+      vendor_tradition_research: {
+        Row: { vendor_id: string; tradition: string; evidence_url: string; evidence_note: string }
+        Insert: { vendor_id: string; tradition: string; evidence_url: string; evidence_note: string }
+        Update: { vendor_id?: string; tradition?: string; evidence_url?: string; evidence_note?: string }
+        Relationships: []
+      }
       vendor_wedding_experience: {
         Row: WeddingExperience & { vendor_id: string }
         Insert: Partial<WeddingExperience> & { vendor_id: string }
