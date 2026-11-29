@@ -937,7 +937,11 @@ export interface Database {
       revoke_itinerary_link: { Args: { p_wedding: string }; Returns: boolean }
       get_shared_itinerary: { Args: { p_token: string }; Returns: Json }
 
-      vendors_with_tradition: { Args: { p_tradition: string }; Returns: Database['public']['Tables']['vendors']['Row'][] }
+      vendors_with_tradition: {
+        Args: { p_tradition: string }
+        Returns: Database['public']['Tables']['vendors']['Row'][]
+        SetofOptions: { from: '*'; to: 'vendors'; isSetofReturn: true }
+      }
       attach_vendor_photo: { Args: { p_vendor_id: string; p_owner_id: string; p_slot: number; p_path: string }; Returns: string | null }
       reorder_vendor_portfolio: { Args: { p_vendor_id: string; p_owner_id: string; p_current: string[]; p_order: string[] }; Returns: string }
       create_guest_rsvp_link: { Args: { p_guest:string }; Returns:string }
