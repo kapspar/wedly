@@ -2,6 +2,7 @@ export const SITE_NAME = 'PlanWedly'
 export const SITE_TAGLINE = 'Love. Plan. Celebrate.'
 export const SITE_DESCRIPTION =
   'PlanWedly helps couples plan meaningful weddings with confidence by connecting them with trusted vendors, personalized planning tools, and cultural traditions that matter.'
+export const SITE_CONTACT_EMAIL = 'kapi91@gmail.com'
 export const SITE_URL = 'https://planwedly.com'
 
 export const WEDDING_TYPES = [

@@ -40,6 +40,9 @@ export default function Footer() {
                   Start Planning
                 </Link>
               </li>
+              <li>
+                <Link href="/traditions" className="text-sm text-white/60 hover:text-white transition-colors">Wedding Traditions</Link>
+              </li>
             </ul>
           </div>
 
@@ -48,6 +51,12 @@ export default function Footer() {
               Company
             </h4>
             <ul className="space-y-2">
+              <li>
+                <Link href="/about" className="text-sm text-white/60 hover:text-white transition-colors">About</Link>
+              </li>
+              <li>
+                <Link href="/contact" className="text-sm text-white/60 hover:text-white transition-colors">Contact</Link>
+              </li>
               <li>
                 <Link href="/privacy" className="text-sm text-white/60 hover:text-white transition-colors">
                   Privacy Policy
