@@ -48,15 +48,18 @@ export async function loadVendorDirectory(supabase: SupabaseClient<Database>, op
     .order('is_featured', { ascending: false }).order('priority').order('name').order('id')
     .range(start, end)
 
+  const cityQuery = tradition
+    ? select('city,id,name,description,is_published,service_areas')
+    : select('city')
   const [primary, facet] = await Promise.all([
     vendorsQuery,
-    loadCities ? applyFilters(select(tradition ? 'city,id,name,description,is_published,service_areas' : 'city')) : null,
+    loadCities ? applyFilters(cityQuery) : null,
   ])
   if (facet?.error) console.error('Vendor directory city filters failed:', facet.error.message)
   const cities = [...new Set(facet?.data?.map(v => v.city) ?? [])].sort()
 
   if (primary.error?.code === 'PGRST103' && page > 1) {
-    const count = await applyFilters(select(tradition ? columns : 'id', 'exact')).range(0, 0)
+    const count = await applyFilters(tradition ? select(columns, 'exact') : select('id', 'exact')).range(0, 0)
     if (!count.error && count.count !== null && page > directoryPageCount(count.count)) {
       return { vendors: [], total: count.count, cities, loadFailed: false }
     }
