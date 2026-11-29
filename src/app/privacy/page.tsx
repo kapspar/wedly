@@ -1,3 +1,4 @@
+import { SITE_CONTACT_EMAIL } from '@/lib/constants'
 import Link from 'next/link'
 import LegalPage from '@/components/legal/LegalPage'
 
@@ -8,7 +9,7 @@ export const metadata = {
 }
 
 const updated = 'November 21, 2026'
-const contact = <a href="mailto:kapi91@gmail.com">kapi91@gmail.com</a>
+const contact = <a href={`mailto:${SITE_CONTACT_EMAIL}`}>{SITE_CONTACT_EMAIL}</a>
 
 export default function PrivacyPolicyPage() {
   const sections = [
