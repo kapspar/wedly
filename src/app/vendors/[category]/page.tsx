@@ -1,5 +1,8 @@
+import VendorPagination from '@/components/vendors/VendorPagination'
+import { directoryPageCount, requestedDirectoryPage } from '@/lib/vendors/directory-pagination'
+import { loadVendorDirectory } from '@/lib/vendors/directory-query'
 import VendorTraditionFilter from '@/components/vendors/VendorTraditionFilter'
-import { canonicalTraditionHref, directoryHref, directoryPattern, directorySearch, traditionFilter } from '@/lib/vendors/traditions'
+import { canonicalTraditionHref, directoryHref, traditionFilter } from '@/lib/vendors/traditions'
 import { notFound, redirect } from 'next/navigation'
 import Link from 'next/link'
 import { ChevronLeft } from 'lucide-react'
@@ -15,7 +18,7 @@ import type { Metadata } from 'next'
 
 interface Props {
   params: Promise<{ category: string }>
-  searchParams: Promise<{ q?: string; city?: string; service?: string; tradition?: string }>
+  searchParams: Promise<{ q?: string; city?: string; service?: string; tradition?: string; page?: string }>
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -44,59 +47,36 @@ export default async function CategoryPage({ params, searchParams }: Props) {
 
   if (!cat) notFound()
 
-  const {data:memberships}=await supabase.from('vendor_category_memberships').select('vendor_id').eq('category_id',cat.id)
-  const memberIds=(memberships??[]).map(m=>m.vendor_id)
-  const {data:services}=await supabase.from('vendor_services').select('id,name,slug').eq('category_id',cat.id).order('display_order')
-  let serviceIds:string[]|null=null
-  if(sp.service){
-    const service=services?.find(s=>s.slug===sp.service)
-    if(service){
-      const {data:matches}=await supabase.from('vendor_service_memberships').select('vendor_id').eq('service_id',service.id)
-      serviceIds=(matches??[]).map(m=>m.vendor_id)
-    }else serviceIds=[]
+  const [{ data: memberships, error: membershipError }, { data: services, error: serviceError }] = await Promise.all([
+    supabase.from('vendor_category_memberships').select('vendor_id').eq('category_id', cat.id),
+    supabase.from('vendor_services').select('id,name,slug').eq('category_id', cat.id).order('display_order'),
+  ])
+  let matchingIds = (memberships ?? []).map(membership => membership.vendor_id)
+  let serviceMembershipFailed = false
+  if (sp.service) {
+    const selectedService = services?.find(service => service.slug === sp.service)
+    if (selectedService) {
+      const { data: matches, error } = await supabase.from('vendor_service_memberships')
+        .select('vendor_id').eq('service_id', selectedService.id)
+      serviceMembershipFailed = !!error
+      const serviceIds = new Set((matches ?? []).map(match => match.vendor_id))
+      matchingIds = matchingIds.filter(id => serviceIds.has(id))
+    } else {
+      matchingIds = []
+    }
   }
-  const matchingIds=serviceIds===null?memberIds:memberIds.filter(id=>serviceIds.includes(id))
   const tradition = traditionFilter(sp.tradition)
-  const q = directorySearch(sp.q)
-  const cityPattern = directoryPattern(sp.city)
-  const source = () => tradition
-    ? supabase.rpc('vendors_with_tradition', { p_tradition: tradition })
-    : supabase.from('vendors')
-  let vendorQuery = source()
-    .select('*, vendor_categories!vendors_category_id_fkey(name), vendor_photos(storage_path,sort_order)')
-    .in('id',matchingIds.length ? matchingIds : ['00000000-0000-0000-0000-000000000000'])
-    .eq('is_published', true)
-    .order('is_featured', { ascending: false })
-    .order('priority')
-    .order('name')
+  const page = requestedDirectoryPage(sp.page)
+  const path = `/vendors/${category}`
+  const filters = { q: sp.q, city: sp.city, service: sp.service, tradition }
+  const directory = await loadVendorDirectory(supabase, { ...filters, page, vendorIds: matchingIds, loadCities: true })
+  const { vendors, total, cities } = directory
+  const loadFailed = directory.loadFailed || !!membershipError || !!serviceError || serviceMembershipFailed
 
-  if (q) vendorQuery = vendorQuery.or(q)
-  if (cityPattern) vendorQuery = vendorQuery.ilike('city', cityPattern)
-
-  const { data: queriedVendors, error: vendorError } = await vendorQuery
-  // Keep listings discoverable if a nested photo/category relationship fails.
-  // Never turn a database error into a misleading "0 vendors found" result.
-  if (vendorError) {
-    console.error('Vendor directory query failed:', vendorError.code, vendorError.message)
+  if (!loadFailed && page > directoryPageCount(total)) {
+    const last = directoryPageCount(total)
+    redirect(directoryHref(path, { ...filters, page: last === 1 ? undefined : String(last) }))
   }
-  let vendors = queriedVendors
-  let loadFailed = false
-  if (vendorError) {
-    let fallbackQuery = source().select('*')
-      .eq('is_published', true)
-      .order('is_featured', { ascending: false })
-      .order('priority')
-      .order('name')
-      .in('id', matchingIds.length ? matchingIds : ['00000000-0000-0000-0000-000000000000'])
-    if (q) fallbackQuery = fallbackQuery.or(q)
-    if (cityPattern) fallbackQuery = fallbackQuery.ilike('city', cityPattern)
-    const fallback = await fallbackQuery
-    if (fallback.error) console.error('Vendor directory fallback failed:', fallback.error.code, fallback.error.message)
-    loadFailed = !!fallback.error
-    vendors = fallback.data as typeof queriedVendors
-  }
-
-  const cities = [...new Set(vendors?.map((v) => v.city) ?? [])].sort()
 
   const badgeMap = await vendorEntitlements((vendors ?? []).map(vendor => ({ id: vendor.id, claimed_by: vendor.claimed_by, is_claimed: vendor.is_claimed })))
 
@@ -173,13 +153,13 @@ export default async function CategoryPage({ params, searchParams }: Props) {
           )}
 
           {loadFailed ? <p role="alert" className="mb-6 text-sm text-red-700">The vendor directory is unavailable. Please try again.</p> : <p className="text-sm text-muted mb-6">
-            {vendors?.length ?? 0} vendor{(vendors?.length ?? 0) !== 1 ? 's' : ''} found
+            {total} vendor{total !== 1 ? 's' : ''} found
           </p>}
 
           {loadFailed ? null : vendors && vendors.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
               {vendors.map((vendor) => (
-                <VendorCard key={vendor.id} vendor={{ ...vendor, ...badgeMap.get(vendor.id) }} imagePath={vendor.vendor_photos?.find(photo => photo.sort_order === 0)?.storage_path} />
+                <VendorCard key={vendor.id} vendor={{ ...vendor, ...badgeMap.get(vendor.id) }} imagePath={vendor.vendor_photos?.[0]?.storage_path} />
               ))}
             </div>
           ) : (
@@ -199,6 +179,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
               )}
             </div>
           )}
+          {!loadFailed && <VendorPagination path={path} filters={filters} page={page} total={total} />}
         </div>
       </main>
       <Footer />
