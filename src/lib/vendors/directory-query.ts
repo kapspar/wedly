@@ -40,22 +40,23 @@ export async function loadVendorDirectory(supabase: SupabaseClient<Database>, op
     return query
   }
 
-  const columns = 'id,slug,name,description,city,area,pricing_range,is_featured,is_claimed,claimed_by'
+  const columns = 'id,slug,name,description,city,area,pricing_range,is_featured,is_claimed,claimed_by,priority,is_published,service_areas'
   const { start, end } = directoryRange(page)
-  const vendorsQuery = applyFilters(select(`${columns},vendor_categories!vendors_category_id_fkey(name),vendor_photos(storage_path)`, 'exact'))
-    .eq('vendor_photos.sort_order', 0)
+  const cardsQuery = applyFilters(select(`${columns},vendor_categories!vendors_category_id_fkey(name),vendor_photos(storage_path,sort_order)`, 'exact'))
+  // PostgREST applies embedded predicates differently on set-returning RPCs.
+  const vendorsQuery = (tradition ? cardsQuery : cardsQuery.eq('vendor_photos.sort_order', 0))
     .order('is_featured', { ascending: false }).order('priority').order('name').order('id')
     .range(start, end)
 
   const [primary, facet] = await Promise.all([
     vendorsQuery,
-    loadCities ? applyFilters(select('city')) : null,
+    loadCities ? applyFilters(select(tradition ? 'city,id,name,description,is_published,service_areas' : 'city')) : null,
   ])
   if (facet?.error) console.error('Vendor directory city filters failed:', facet.error.message)
   const cities = [...new Set(facet?.data?.map(v => v.city) ?? [])].sort()
 
   if (primary.error?.code === 'PGRST103' && page > 1) {
-    const count = await applyFilters(select('id', 'exact')).range(0, 0)
+    const count = await applyFilters(select(tradition ? columns : 'id', 'exact')).range(0, 0)
     if (!count.error && count.count !== null && page > directoryPageCount(count.count)) {
       return { vendors: [], total: count.count, cities, loadFailed: false }
     }
