@@ -103,7 +103,14 @@ export default async function VendorPage({ params, searchParams }: Props) {
 
   const category = categoryRow ?? { id: vendor.category_id, name: 'Vendors', slug: '', icon: null }
 
-  const website = httpsLink(vendor.website_url) ?? (/^http:\/\//i.test(vendor.website_url ?? '') ? vendor.website_url : null)
+  const websiteValue = vendor.website_url?.trim()
+  const website = httpsLink(websiteValue)
+    ?? (/^http:\/\//i.test(websiteValue ?? '') && httpsLink(websiteValue?.replace(/^http:/i, 'https:'))
+      ? websiteValue : null)
+  const phone = vendor.phone?.trim()
+  const email = vendor.email?.trim()
+  const streetAddress = category.slug === 'venues' ? vendor.street_address?.trim() : undefined
+  const locality = [...new Set([vendor.city?.trim(), vendor.area?.trim()].filter(Boolean))].join(', ')
   const socialLinks = [
     { key: 'instagram', label: 'Instagram', url: vendor.instagram_url },
     { key: 'tiktok', label: 'TikTok', url: vendor.tiktok_url },
@@ -214,8 +221,7 @@ export default async function VendorPage({ params, searchParams }: Props) {
                   <div className="flex flex-wrap items-center gap-3">
                     <span className="flex items-center gap-1 text-sm text-muted">
                       <MapPin className="h-4 w-4 text-primary" />
-                      {vendor.city}
-                      {vendor.area && `, ${vendor.area}`}
+                      {locality}
                     </span>
                     {vendor.service_areas?.length > 0 && <span className="text-sm text-muted">Serves: {vendor.service_areas.join(', ')}</span>}
                     {vendor.pricing_range && (
@@ -359,22 +365,22 @@ export default async function VendorPage({ params, searchParams }: Props) {
                       <ExternalLink className="h-3 w-3 opacity-40 group-hover:opacity-100 flex-shrink-0" />
                     </a>
                   )}
-                  {vendor.phone && (
+                  {phone && (
                     <a
-                      href={`tel:${vendor.phone}`}
+                      href={`tel:${phone}`}
                       className="flex items-center gap-2.5 text-sm text-muted hover:text-plum transition-colors"
                     >
                       <Phone className="h-4 w-4 text-primary flex-shrink-0" />
-                      {vendor.phone}
+                      {phone}
                     </a>
                   )}
-                  {vendor.email && (
+                  {email && (
                     <a
-                      href={`mailto:${vendor.email}`}
+                      href={`mailto:${email}`}
                       className="flex items-center gap-2.5 text-sm text-muted hover:text-plum transition-colors"
                     >
                       <Mail className="h-4 w-4 text-primary flex-shrink-0" />
-                      <span className="truncate">{vendor.email}</span>
+                      <span className="truncate">{email}</span>
                     </a>
                   )}
                   {socialLinks.map(link => (
@@ -391,7 +397,7 @@ export default async function VendorPage({ params, searchParams }: Props) {
                       <ExternalLink className="h-3 w-3 opacity-40 group-hover:opacity-100 flex-shrink-0" />
                     </a>
                   ))}
-                  {!website && !vendor.phone && !vendor.email && socialLinks.length === 0 && (
+                  {!website && !phone && !email && socialLinks.length === 0 && (
                     <p className="text-sm text-muted">
                       Use the inquiry form below to get in touch.
                     </p>
@@ -400,17 +406,18 @@ export default async function VendorPage({ params, searchParams }: Props) {
               </Card>
 
               {/* Location */}
-              <Card className="p-6">
+              {(streetAddress || locality) && <Card className="p-6">
                 <h3 className="font-[family-name:var(--font-heading)] text-base text-ink mb-3">
                   Location
                 </h3>
                 <div className="flex items-start gap-2.5 text-sm text-muted">
                   <MapPin className="h-4 w-4 text-primary flex-shrink-0 mt-0.5" />
-                  <span>
-                    {vendor.area && `${vendor.area}, `}{vendor.city}
-                  </span>
+                  <address className="not-italic">
+                    {streetAddress && <span className="block">{streetAddress}</span>}
+                    {locality}
+                  </address>
                 </div>
-              </Card>
+              </Card>}
 
               {/* Pricing */}
               {vendor.pricing_range && (
@@ -425,7 +432,7 @@ export default async function VendorPage({ params, searchParams }: Props) {
               {/* Back to category */}
               <div className="pt-2">
                 <Link
-                  href={`/vendors/${category.slug}`}
+                  href={category.slug ? `/vendors/${category.slug}` : '/vendors'}
                   className="flex items-center gap-1.5 text-sm text-muted hover:text-plum transition-colors"
                 >
                   <ChevronLeft className="h-4 w-4" />

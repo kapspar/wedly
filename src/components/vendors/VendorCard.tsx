@@ -12,6 +12,7 @@ interface VendorCardProps {
     city: string
     area: string | null
     pricing_range: string | null
+    vendor_categories?: { name: string } | null
     is_featured: boolean
     verified?: boolean
     premiumPreview?: boolean
@@ -20,6 +21,7 @@ interface VendorCardProps {
 
 export default function VendorCard({ vendor, imagePath }: VendorCardProps) {
   const imageUrl = imagePath ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/vendor-photos/${imagePath}` : null
+  const locality = [...new Set([vendor.city?.trim(), vendor.area?.trim()].filter(Boolean))].join(', ')
   return (
     <Link href={`/vendor/${vendor.slug}`}>
       <Card hover className="overflow-hidden h-full flex flex-col">
@@ -43,18 +45,20 @@ export default function VendorCard({ vendor, imagePath }: VendorCardProps) {
             {vendor.name}
           </h3>
           <div className="mb-2"><ListingBadges verified={vendor.verified} premiumPreview={vendor.premiumPreview} compact /></div>
-          <div className="flex items-center gap-1 text-xs text-muted mb-2">
+          {vendor.vendor_categories?.name && (
+            <p className="mb-1 text-xs font-medium text-plum">{vendor.vendor_categories.name}</p>
+          )}
+          {locality && <div className="flex items-center gap-1 text-xs text-muted mb-2">
             <MapPin className="h-3 w-3" />
-            {vendor.city}
-            {vendor.area && `, ${vendor.area}`}
-          </div>
-          {vendor.description && (
+            {locality}
+          </div>}
+          {vendor.description?.trim() && (
             <p className="text-xs text-muted line-clamp-2 flex-1">
               {vendor.description}
             </p>
           )}
           <div className="flex items-center justify-between mt-3 pt-3 border-t border-border-soft">
-            {vendor.pricing_range ? (
+            {vendor.pricing_range?.trim() ? (
               <span className="text-xs text-muted">{vendor.pricing_range}</span>
             ) : (
               <span className="text-xs text-muted">Contact for pricing</span>
