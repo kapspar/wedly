@@ -3,6 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { usePathname } from 'next/navigation'
 import posthog from 'posthog-js'
+import { isPrivateAnalyticsPath } from '@/lib/analytics/private-links'
 
 const CONSENT_KEY = 'planwedly-analytics-consent'
 
@@ -29,7 +30,7 @@ function consentSnapshot(): ConsentChoice {
 }
 
 export default function AnalyticsConsent() {
-  const hide = usePathname() === '/itinerary/shared'
+  const hide = isPrivateAnalyticsPath(usePathname())
   const stored = useSyncExternalStore<ConsentChoice | 'pending'>(subscribe, consentSnapshot, () => 'pending')
   const [sessionChoice, setSessionChoice] = useState<ConsentChoice>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)

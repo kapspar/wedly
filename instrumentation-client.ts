@@ -1,4 +1,5 @@
 import posthog from 'posthog-js'
+import { analyticsUrl, isPrivateAnalyticsPath } from './src/lib/analytics/private-links'
 
 const token = process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN
 const host = process.env.NEXT_PUBLIC_POSTHOG_HOST
@@ -14,20 +15,20 @@ if (token && host) {
     mask_all_text: true,
     mask_all_element_attributes: true,
     before_send: (event) => {
-      // Guest schedule links carry a capability in the fragment. Do not capture those visits.
-      if (window.location.pathname.replace(/\/$/, '') === '/itinerary/shared') return null
-      // Keep search terms and other URL query parameters out of analytics.
+      if (isPrivateAnalyticsPath(window.location.pathname)) return null
       if (event?.properties) {
-        for (const key of ['$current_url', '$referrer', '$initial_referrer']) {
+        for (const key of ['$current_url', '$referrer', '$initial_referrer', '$pathname', '$prev_pageview_pathname']) {
           const value = event.properties[key]
-          if (typeof value === 'string') {
-            try {
-              const url = new URL(value)
-              event.properties[key] = url.origin + url.pathname
-            } catch {
-              // Leave non-URL values unchanged.
-            }
+          if (typeof value !== 'string') continue
+
+          if (key.endsWith('pathname')) {
+            if (isPrivateAnalyticsPath(value)) delete event.properties[key]
+            continue
           }
+
+          const sanitized = analyticsUrl(value)
+          if (sanitized) event.properties[key] = sanitized
+          else delete event.properties[key]
         }
       }
       return event
