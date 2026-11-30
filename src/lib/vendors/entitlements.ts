@@ -1,5 +1,6 @@
 import 'server-only'
 import { billingAdmin } from '@/lib/billing/stripe'
+import { hasPaidPremiumPeriod } from './premium-period'
 
 export type ListingEntitlements = {
   verified: boolean
@@ -29,7 +30,7 @@ export async function vendorEntitlements(vendors: Array<{
   if (!eligible.length || !process.env.STRIPE_SECRET_KEY?.startsWith('sk_test_')) return result
 
   const { data, error } = await billingAdmin().from('vendor_subscriptions')
-    .select('vendor_id,owner_id,status,stripe_subscription_id')
+    .select('vendor_id,owner_id,status,stripe_subscription_id,current_period_end')
     .in('vendor_id', eligible.map(vendor => vendor.id))
   if (error) {
     console.error('Could not resolve listing entitlements:', error.code)
@@ -37,10 +38,11 @@ export async function vendorEntitlements(vendors: Array<{
   }
 
   const byId = new Map(eligible.map(vendor => [vendor.id, vendor]))
+  const now = Date.now()
   for (const subscription of data ?? []) {
     const vendor = byId.get(subscription.vendor_id)
     if (vendor && vendor.claimed_by === subscription.owner_id &&
-        subscription.status === 'active' && !!subscription.stripe_subscription_id) {
+        hasPaidPremiumPeriod(subscription, now)) {
       result.set(vendor.id, { verified: true, premiumPreview: true })
     }
   }
