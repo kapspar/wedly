@@ -18,7 +18,7 @@ export const metadata: Metadata = {
   description: SITE_DESCRIPTION,
   metadataBase: new URL('https://www.planwedly.com'),
   icons: {
-    icon: [{ url: '/brand/planwedly-logo.png', type: 'image/png', sizes: '120x120' }],
+    icon: [{ url: '/brand/planwedly-logo.png', type: 'image/png', sizes: '120x116' }],
     shortcut: '/brand/planwedly-logo.png',
     apple: '/brand/planwedly-logo.png',
   },
