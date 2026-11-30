@@ -1,7 +1,14 @@
 import type { Metadata } from 'next'
 import './globals.css'
-import { SITE_NAME, SITE_DESCRIPTION, SITE_URL } from '@/lib/constants'
+import { SITE_NAME, SITE_DESCRIPTION } from '@/lib/constants'
 import AnalyticsConsent from '@/components/analytics/AnalyticsConsent'
+
+const socialImage = {
+  url: '/illustrations/wedly-reception.png',
+  width: 1024,
+  height: 936,
+  alt: 'Couple dancing at their wedding reception',
+}
 
 export const metadata: Metadata = {
   title: {
@@ -9,7 +16,7 @@ export const metadata: Metadata = {
     template: `%s | ${SITE_NAME}`,
   },
   description: SITE_DESCRIPTION,
-  metadataBase: new URL(SITE_URL),
+  metadataBase: new URL('https://www.planwedly.com'),
   icons: {
     icon: [{ url: '/brand/planwedly-logo.png', type: 'image/png', sizes: '120x120' }],
     shortcut: '/brand/planwedly-logo.png',
@@ -18,6 +25,11 @@ export const metadata: Metadata = {
   openGraph: {
     siteName: SITE_NAME,
     type: 'website',
+    images: [socialImage],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    images: [socialImage],
   },
 }
 
