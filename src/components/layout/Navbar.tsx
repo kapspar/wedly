@@ -46,7 +46,6 @@ export default function Navbar() {
 
   const navLinks = [
     { href: '/vendors', label: 'Vendors' },
-    { href: '/traditions', label: 'Traditions' },
   ]
 
   const isActive = (href: string) =>

@@ -40,9 +40,6 @@ export default function Footer() {
                   Start Planning
                 </Link>
               </li>
-              <li>
-                <Link href="/traditions" className="text-sm text-white/60 hover:text-white transition-colors">Wedding Traditions</Link>
-              </li>
             </ul>
           </div>
 
