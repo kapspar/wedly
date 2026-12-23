@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
+import { sharedPlanReturnPath } from '@/lib/auth/redirect'
 import { ArrowRight, ArrowLeft, Check } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import posthog from 'posthog-js'
@@ -41,7 +42,7 @@ export default function OnboardingPage() {
         .select('id').limit(1).maybeSingle()
       if (!active) return
       if (lookupError) { setError('Unable to verify your wedding. Please refresh.'); setCheckingAccount(false); return }
-      if (wedding) { router.replace('/dashboard'); return }
+      if (wedding) { router.replace(sharedPlanReturnPath(new URLSearchParams(window.location.search).get('returnTo')) ?? '/dashboard'); return }
       setCheckingAccount(false)
     }
     void checkAccount()
@@ -98,7 +99,7 @@ export default function OnboardingPage() {
     const { data: existingWedding, error: existingError } = await supabase.from('weddings')
       .select('id').limit(1).maybeSingle()
     if (existingError) { setError(existingError.message); setLoading(false); return }
-    if (existingWedding) { router.replace('/dashboard'); return }
+    if (existingWedding) { router.replace(sharedPlanReturnPath(new URLSearchParams(window.location.search).get('returnTo')) ?? '/dashboard'); return }
 
     const slug = slugify(`${partner1}-and-${partner2}`)
 
@@ -163,7 +164,8 @@ export default function OnboardingPage() {
       budget_category_count: budgetInserts.length,
       starter_task_count: taskInserts.length,
     })
-    router.push('/wedding/partner')
+    const returnPath = sharedPlanReturnPath(new URLSearchParams(window.location.search).get('returnTo'))
+    router.push(returnPath ? '/wedding/partner?returnTo=' + encodeURIComponent(returnPath) : '/wedding/partner')
     router.refresh()
   }
 

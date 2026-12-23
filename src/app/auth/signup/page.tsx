@@ -1,17 +1,20 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import { usePathname, useRouter } from 'next/navigation'
+import { Suspense, useState, useEffect } from 'react'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { sharedPlanReturnPath } from '@/lib/auth/redirect'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import posthog from 'posthog-js'
 import Button from '@/components/ui/Button'
 import Input from '@/components/ui/Input'
 
-export default function SignupPage() {
+function SignupForm() {
   const router = useRouter()
   const isVendor = usePathname() === '/auth/signup/vendor'
-  const destination = isVendor ? '/vendor/get-started' : '/onboarding'
+  const searchParams = useSearchParams()
+  const returnPath = isVendor ? null : sharedPlanReturnPath(searchParams.get('returnTo'))
+  const destination = isVendor ? '/vendor/get-started' : returnPath ?? '/onboarding'
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -29,11 +32,11 @@ export default function SignupPage() {
       if (!active) return
       const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).single()
       if (profile?.role === 'vendor') router.replace('/vendor/get-started')
-      else if (!error && wedding && !isVendor) router.replace('/dashboard')
+      else if (!error && wedding && !isVendor) router.replace(returnPath ?? '/dashboard')
     }
     void checkExisting()
     return () => { active = false }
-  }, [router, isVendor])
+  }, [router, isVendor, returnPath])
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -77,7 +80,7 @@ export default function SignupPage() {
       } else {
         const { data: wedding } = await supabase.from('weddings')
           .select('id').limit(1).maybeSingle()
-        router.replace(wedding ? '/dashboard' : '/onboarding')
+        router.replace(returnPath ?? (wedding ? '/dashboard' : '/onboarding'))
       }
     } else {
       router.replace('/auth/check-email')
@@ -195,4 +198,8 @@ export default function SignupPage() {
       </div>
     </div>
   )
+}
+
+export default function SignupPage() {
+  return <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-ivory text-muted">Loading…</div>}><SignupForm /></Suspense>
 }
