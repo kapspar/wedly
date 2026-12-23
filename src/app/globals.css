@@ -45,3 +45,12 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading); }
     transition: left 450ms ease-out;
   }
 }
+
+/* Shared PlanWedly wordmark: upright, refined and readable at mobile sizes.
+   Preserve the decorative vendor-profile initial. */
+[class~="font-[family-name:var(--font-logo)]"]:not(.text-8xl) {
+  font-family: var(--font-heading);
+  font-style: normal;
+  font-weight: 500;
+  letter-spacing: -0.035em;
+}
