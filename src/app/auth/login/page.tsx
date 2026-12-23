@@ -1,6 +1,6 @@
 'use client'
 
-import { safeRedirect } from '@/lib/auth/redirect'
+import { safeRedirect, sharedPlanReturnPath } from '@/lib/auth/redirect'
 
 import { Suspense, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -137,6 +137,12 @@ function LoginForm() {
   )
 }
 
+function SignupLink() {
+  const returnPath = sharedPlanReturnPath(useSearchParams().get('redirect'))
+  const href = returnPath ? '/auth/signup?returnTo=' + encodeURIComponent(returnPath) : '/auth/signup'
+  return <p className="text-center text-sm text-muted mt-6">Don&apos;t have an account?{' '}<Link href={href} className="text-primary font-medium hover:text-plum">Start planning</Link></p>
+}
+
 export default function LoginPage() {
   return (
     <div className="min-h-screen flex items-center justify-center px-4 py-10 bg-ivory">
@@ -163,17 +169,10 @@ export default function LoginPage() {
           }
         >
           <LoginForm />
+          <SignupLink />
         </Suspense>
 
-        <p className="text-center text-sm text-muted mt-6">
-          Don&apos;t have an account?{' '}
-          <Link
-            href="/auth/signup"
-            className="text-primary font-medium hover:text-plum"
-          >
-            Start planning
-          </Link>
-        </p>
+
       </div>
     </div>
   )

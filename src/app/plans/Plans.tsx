@@ -3,6 +3,7 @@ import {useEffect,useState} from 'react'
 import Link from 'next/link'
 import {BookOpen,CheckCircle2,Copy,Heart,ShieldCheck} from 'lucide-react'
 import {createClient} from '@/lib/supabase/client'
+import {planLoginHref,sharedPlanReturnPath} from '@/lib/auth/redirect'
 type TemplateInfo={title:string;description:string;type:string;events:string[];tasks:string[];budgets:{category:string;budgeted:number}[]}
 const seeds=[
  {slug:'tamil-hindu',title:'Tamil Hindu wedding',type:'hindu',description:'Temple ceremony, home celebrations, reception and family planning.'},
@@ -11,6 +12,8 @@ const seeds=[
 ]
 export default function Plans({sharedToken}:{sharedToken?:string}){
  const [weddingId,setWeddingId]=useState('')
+ const [account,setAccount]=useState<'loading'|'anonymous'|'couple'|'other'>('loading')
+ const returnPath=sharedPlanReturnPath(sharedToken?'/plans/shared/'+sharedToken:null)
  const [weddingType,setWeddingType]=useState('')
  const [active,setActive]=useState<string|null>(sharedToken?'shared':null)
  const [preview,setPreview]=useState<TemplateInfo|null>(null)
@@ -21,9 +24,17 @@ export default function Plans({sharedToken}:{sharedToken?:string}){
  const [shareLink,setShareLink]=useState('')
  useEffect(()=>{let active=true;async function load(){
   const {data:{user}}=await createClient().auth.getUser()
-  if(!active||!user)return
-  const {data:wedding}=await createClient().from('weddings').select('id,wedding_type').limit(1).maybeSingle()
-  if(active&&wedding){setWeddingId(wedding.id);setWeddingType(wedding.wedding_type)}
+  if(!active)return
+  if(!user){setAccount('anonymous');return}
+  const client=createClient()
+  const [{data:wedding},{data:profile},{data:isStaff}]=await Promise.all([
+   client.from('weddings').select('id,wedding_type').limit(1).maybeSingle(),
+   client.from('profiles').select('role').eq('id',user.id).maybeSingle(),
+   client.rpc('is_admin'),
+  ])
+  if(!active)return
+  setAccount(profile?.role==='couple'&&!isStaff?'couple':'other')
+  if(wedding&&profile?.role==='couple'&&!isStaff){setWeddingId(wedding.id);setWeddingType(wedding.wedding_type)}
  }void load();return()=>{active=false}},[])
  useEffect(()=>{if(!sharedToken)return;let active=true;async function load(){
   const {data,error:err}=await createClient().rpc('get_wedding_plan_template',{p_token:sharedToken})
@@ -85,7 +96,9 @@ export default function Plans({sharedToken}:{sharedToken?:string}){
      <ul className="mt-2 list-disc space-y-2 pl-5 text-sm text-ink">{preview.tasks.map((task,i)=><li key={i}>{task}</li>)}</ul>
      <p className="mt-5 text-xs text-muted">Applying adds missing events, tasks and categories. It never replaces your existing plan. Dates, guests, vendor bookings and payments are not copied.</p>
      {weddingId?<button type="button" disabled={busy} onClick={apply} className="mt-4 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-white disabled:opacity-50">Add this plan to our wedding</button>:
-      <Link href="/auth/login?redirect=/plans" className="mt-4 inline-block rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-white">Sign in to use a plan</Link>}
+      account==='anonymous'?<div className="mt-4 flex flex-wrap items-center gap-3"><Link href={planLoginHref(sharedToken)} className="inline-block rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-white">Sign in to use a plan</Link>{returnPath&&<Link href={'/auth/signup?returnTo='+encodeURIComponent(returnPath)} className="text-sm font-semibold text-primary underline">Create a couple account</Link>}</div>:
+      account==='couple'?<Link href={returnPath?'/onboarding?returnTo='+encodeURIComponent(returnPath):'/onboarding'} className="mt-4 inline-block rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-white">Set up your wedding to use this plan</Link>:
+      account==='other'?<p className="mt-4 text-sm text-muted">Use a couple account to copy this wedding plan.</p>:<p className="mt-4 text-sm text-muted">Checking your wedding…</p>}
    </section>}
    {message&&<p role="status" className="flex items-center gap-2 rounded-xl bg-primary-soft/40 p-4 text-sm text-plum"><CheckCircle2 className="h-5 w-5"/>{message}</p>}
    {!sharedToken&&weddingId&&<section className="rounded-2xl border border-border-soft bg-white p-5 sm:p-7">
