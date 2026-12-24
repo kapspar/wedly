@@ -21,3 +21,20 @@ export function planLoginHref(sharedToken?: string): string {
   const path = sharedPlanReturnPath(sharedToken ? '/plans/shared/' + sharedToken : null) ?? '/plans'
   return '/auth/login?redirect=' + encodeURIComponent(path)
 }
+
+// Preserve only supported account journeys when creating an account. Never
+// transfer arbitrary routes, query strings or external redirects across signup.
+export function accountReturnPath(value: string | null | undefined): string | null {
+  if (typeof value !== 'string' || safeRedirect(value) !== value) return null
+  if (sharedPlanReturnPath(value)) return value
+  if (['/dashboard', '/onboarding', '/vendors', '/saved', '/inquiries'].includes(value)) return value
+  const vendor = /^\/vendor\/([a-zA-Z0-9_-]+)(?:\/review|#inquiry|#shortlist)?$/.exec(value)
+  if (vendor && !['get-started', 'new', 'dashboard', 'claim', 'settings'].includes(vendor[1].toLowerCase())) return value
+  return null
+}
+
+export function accountSignupHref(value: string | null | undefined): string {
+  if (value === '/vendor/get-started') return '/auth/signup/vendor'
+  const path = accountReturnPath(value)
+  return path ? '/auth/signup?returnTo=' + encodeURIComponent(path) : '/auth/signup'
+}

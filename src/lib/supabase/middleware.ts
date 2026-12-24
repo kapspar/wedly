@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { accountReturnPath } from '@/lib/auth/redirect'
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request })
@@ -50,11 +51,13 @@ export async function updateSession(request: NextRequest) {
   }
 
   if (user && authPaths.some((path) => pathname.startsWith(path))) {
-    const url = request.nextUrl.clone()
     const { data: isStaff } = await supabase.rpc('is_admin')
     const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).single()
-    url.pathname = isStaff ? '/admin' : profile?.role === 'vendor' ? '/vendor/get-started' : '/dashboard'
-    return NextResponse.redirect(url)
+    const home = isStaff ? '/admin' : profile?.role === 'vendor' ? '/vendor/get-started' : '/dashboard'
+    const requested = accountReturnPath(request.nextUrl.searchParams.get('redirect') ?? request.nextUrl.searchParams.get('returnTo'))
+    // Staff and vendor dashboard routing is unchanged; ordinary members may
+    // resume a supported browsing/shortlist/plan journey.
+    return NextResponse.redirect(new URL(isStaff || profile?.role === 'vendor' ? home : requested ?? home, request.url))
   }
 
   if (user && (pathname === '/dashboard' || pathname === '/onboarding' || ['/budget', '/events', '/tasks', '/saved', '/inquiries'].some((path) => pathname.startsWith(path)))) {

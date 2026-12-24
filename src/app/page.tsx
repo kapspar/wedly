@@ -33,7 +33,7 @@ export default async function HomePage() {
                 <h1 className="font-[family-name:var(--font-heading)] text-[clamp(2.7rem,5.5vw,5rem)] leading-[1.1] text-[#62245D] tracking-tight">Your All-in-One Wedding Planning Assistant</h1>
                 <p className="mt-6 max-w-lg mx-auto lg:mx-0 text-base sm:text-lg leading-7 text-[#332B33]">Plan, organize, and bring your dream celebration to life — all in one place.</p>
                 <div className="mt-8 hidden lg:flex flex-wrap gap-3">
-                  <Link href="/auth/signup" className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#893D87] px-8 py-4 text-white font-medium hover:bg-[#6B2C69] transition-colors">Create New Wedding Project <ArrowRight className="h-4 w-4" /></Link>
+                  <Link href="/auth/signup?returnTo=%2Fonboarding" className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#893D87] px-8 py-4 text-white font-medium hover:bg-[#6B2C69] transition-colors">Create New Wedding Project <ArrowRight className="h-4 w-4" /></Link>
                   <Link href="/vendors" className="inline-flex items-center justify-center rounded-xl border border-[#B78DB5] px-6 py-4 text-[#62245D] font-medium">Explore vendors</Link>
                 </div>
               </div>
@@ -42,7 +42,7 @@ export default async function HomePage() {
               </div>
             </div>
             <div className="lg:hidden max-w-md mx-auto mt-3">
-              <Link href="/auth/signup" className="flex items-center justify-center gap-2 rounded-xl bg-[#893D87] px-5 py-4 text-white text-center font-medium hover:bg-[#6B2C69] transition-colors">Create New Wedding Project <ArrowRight className="h-4 w-4" /></Link>
+              <Link href="/auth/signup?returnTo=%2Fonboarding" className="flex items-center justify-center gap-2 rounded-xl bg-[#893D87] px-5 py-4 text-white text-center font-medium hover:bg-[#6B2C69] transition-colors">Create New Wedding Project <ArrowRight className="h-4 w-4" /></Link>
             </div>
             <div className="mt-6 text-center text-sm text-[#453746]">Are you a professional planner, vendor, or venue? <Link href="/auth/signup/vendor" className="inline-block ml-1 font-semibold text-[#74346E] underline underline-offset-4">Business Portal</Link></div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-7 mt-16 max-w-4xl mx-auto text-center">
