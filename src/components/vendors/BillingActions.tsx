@@ -11,6 +11,9 @@ export default function BillingActions({ vendorId, status, enabled, cancelAtPeri
 }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [renewal, setRenewal] = useState(!cancelAtPeriodEnd)
+  const [paidThrough, setPaidThrough] = useState(periodEnd)
+  const [notice, setNotice] = useState('')
   const active = !!status && ['active', 'past_due', 'unpaid', 'incomplete', 'trialing', 'paused'].includes(status)
 
   async function openBilling(route: 'checkout' | 'portal', interval?: 'month' | 'year') {
@@ -31,6 +34,28 @@ export default function BillingActions({ vendorId, status, enabled, cancelAtPeri
     }
   }
 
+  async function changeRenewal() {
+    const next = !renewal
+    if (!window.confirm(next ? 'Turn on automatic renewal at the next billing date?' : 'Turn off automatic renewal? Your Premium access continues until the current paid period ends.')) return
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      const response = await fetch('/api/billing/renewal', {
+        method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({vendorId, autoRenew:next}),
+      })
+      const data = await response.json() as {autoRenew?: boolean; periodEnd?: string | null; error?: string}
+      if (!response.ok || typeof data.autoRenew !== 'boolean') throw new Error(data.error ?? 'Renewal settings could not be updated.')
+      setRenewal(data.autoRenew)
+      setPaidThrough(data.periodEnd ?? null)
+      setNotice(data.autoRenew ? 'Automatic renewal is on.' : 'Automatic renewal is off. No further renewal will be charged.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Renewal settings unavailable.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <div className="mt-4 rounded-xl border border-border-soft bg-primary-soft/20 p-4">
       <p className="font-medium text-plum">Premium · Stripe test mode</p>
@@ -38,11 +63,24 @@ export default function BillingActions({ vendorId, status, enabled, cancelAtPeri
       <p className="mt-1 text-xs text-muted">
         {status ? `Stripe subscription: ${status.replaceAll('_', ' ')}` : 'Currently on the free plan.'}
       </p>
-      {status === 'active' && cancelAtPeriodEnd && (
+      {enabled && status === 'active' && (
+        <div className="mt-3 flex items-center justify-between gap-3 rounded-lg border border-border-soft bg-white p-3">
+          <div>
+            <p className="text-sm font-medium text-plum">Auto-renewal</p>
+            <p className="mt-0.5 text-xs text-muted">{renewal ? 'Renews automatically at the next billing date.' : 'Ends after the current paid period.'}</p>
+          </div>
+          <button type="button" role="switch" aria-label="Auto-renewal" aria-checked={renewal}
+            disabled={busy} onClick={() => void changeRenewal()}
+            className={`min-w-[66px] rounded-full px-3 py-2 text-xs font-semibold disabled:opacity-50 ${renewal ? 'bg-plum text-white' : 'bg-gray-100 text-gray-800'}`}>
+            {renewal ? 'On' : 'Off'}
+          </button>
+        </div>
+      )}
+      {status === 'active' && !renewal && (
         <p className="mt-2 text-sm text-plum">
-          Cancellation scheduled{periodEnd && Number.isFinite(Date.parse(periodEnd))
-            ? ' for ' + new Date(periodEnd).toLocaleDateString('en-CA', {timeZone: 'America/Toronto', year: 'numeric', month: 'short', day: 'numeric'})
-            : ' at the end of this billing period'}. Manage billing to resume renewal.
+          Cancellation scheduled{paidThrough && Number.isFinite(Date.parse(paidThrough))
+            ? ' for ' + new Date(paidThrough).toLocaleDateString('en-CA', {timeZone: 'America/Toronto', year: 'numeric', month: 'short', day: 'numeric'})
+            : ' at the end of this billing period'}. Turn auto-renewal back on before this date to resume renewal.
         </p>
       )}
       {!enabled ? (
@@ -68,7 +106,8 @@ export default function BillingActions({ vendorId, status, enabled, cancelAtPeri
           )}
         </div>
       )}
-      {busy && <p role="status" className="mt-2 text-sm text-muted">Opening Stripe…</p>}
+      {busy && <p role="status" className="mt-2 text-sm text-muted">Updating billing…</p>}
+      {notice && <p role="status" className="mt-2 text-sm text-plum">{notice}</p>}
       {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
     </div>
   )
