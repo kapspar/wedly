@@ -2,14 +2,16 @@
 
 import { useState } from 'react'
 
-export default function BillingActions({ vendorId, status, enabled }: {
+export default function BillingActions({ vendorId, status, enabled, cancelAtPeriodEnd = false, periodEnd = null }: {
   vendorId: string
   status: string | null
   enabled: boolean
+  cancelAtPeriodEnd?: boolean
+  periodEnd?: string | null
 }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const active = !!status && ['active', 'past_due', 'unpaid', 'incomplete', 'trialing'].includes(status)
+  const active = !!status && ['active', 'past_due', 'unpaid', 'incomplete', 'trialing', 'paused'].includes(status)
 
   async function openBilling(route: 'checkout' | 'portal', interval?: 'month' | 'year') {
     setBusy(true)
@@ -36,6 +38,13 @@ export default function BillingActions({ vendorId, status, enabled }: {
       <p className="mt-1 text-xs text-muted">
         {status ? `Stripe subscription: ${status.replaceAll('_', ' ')}` : 'Currently on the free plan.'}
       </p>
+      {status === 'active' && cancelAtPeriodEnd && (
+        <p className="mt-2 text-sm text-plum">
+          Cancellation scheduled{periodEnd && Number.isFinite(Date.parse(periodEnd))
+            ? ' for ' + new Date(periodEnd).toLocaleDateString('en-CA', {timeZone: 'America/Toronto', year: 'numeric', month: 'short', day: 'numeric'})
+            : ' at the end of this billing period'}. Manage billing to resume renewal.
+        </p>
+      )}
       {!enabled ? (
         <p className="mt-3 text-sm text-muted">Premium test checkout is not configured yet. Your free listing remains available.</p>
       ) : (

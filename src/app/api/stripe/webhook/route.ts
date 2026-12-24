@@ -1,24 +1,19 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { NextResponse } from 'next/server'
 import { billingAdmin, stripeTestConfig } from '@/lib/billing/stripe'
+import {
+  eventSubscriptionId, cancellationState,
+  type StripeBillingEventObject, type StripeSubscriptionSnapshot,
+} from '@/lib/billing/reconciliation'
 
 export const runtime = 'nodejs'
-
-type StripeSubscription = {
-  id: string
-  customer: string | { id: string }
-  status: string
-  cancel_at_period_end?: boolean
-  metadata?: Record<string, string>
-  items?: { data?: Array<{ price?: { id: string }; current_period_end?: number }> }
-}
 
 type StripeEvent = {
   id: string
   type: string
   livemode: boolean
   created: number
-  data: { object: StripeSubscription }
+  data: { object: StripeBillingEventObject }
 }
 
 function verifySignature(body: string, signatureHeader: string, secret: string) {
@@ -35,6 +30,7 @@ function verifySignature(body: string, signatureHeader: string, secret: string) 
   })
 }
 
+
 export async function POST(request: Request) {
   const secret = process.env.STRIPE_WEBHOOK_SECRET
   if (!secret?.startsWith('whsec_')) return NextResponse.json({ error: 'Webhook not configured' }, { status: 503 })
@@ -46,88 +42,62 @@ export async function POST(request: Request) {
 
   let event: StripeEvent
   try { event = JSON.parse(body) as StripeEvent } catch { return NextResponse.json({ error: 'Invalid event' }, { status: 400 }) }
-  if (!event.id || !event.type || event.livemode !== false || !Number.isFinite(event.created)) {
+  if (!event || !/^evt_/.test(event.id) || !event.type || event.livemode !== false
+    || !Number.isFinite(event.created) || event.created <= 0 || !event.data?.object) {
     return NextResponse.json({ error: 'Only valid Stripe test events are accepted' }, { status: 400 })
   }
-  if (!['customer.subscription.created', 'customer.subscription.updated', 'customer.subscription.deleted'].includes(event.type)) {
-    return NextResponse.json({ received: true })
-  }
 
-  let ledgerInserted = false
-  let processingStep = 'initializing'
+  const subscriptionId = eventSubscriptionId(event.type, event.data.object)
+  if (!subscriptionId) return NextResponse.json({ received: true, skipped: true })
+
   try {
     const admin = billingAdmin()
-    processingStep = 'recording event id'
-    const { error: ledgerError } = await admin.from('stripe_webhook_events').insert({ event_id: event.id })
-    if (ledgerError?.code === '23505') return NextResponse.json({ received: true, duplicate: true })
-    if (ledgerError) throw ledgerError
-    ledgerInserted = true
-
-    const subscription = event.data.object
+    // Read current state from Stripe, not an old event snapshot. Test-only
+    // configuration continues to reject live keys and live events.
+    const { secret: key, monthPrice, yearPrice } = stripeTestConfig()
+    const result = await fetch('https://api.stripe.com/v1/subscriptions/' + encodeURIComponent(subscriptionId), {
+      headers: { Authorization: 'Bearer ' + key },
+      cache: 'no-store',
+    })
+    if (!result.ok) throw new Error('Stripe subscription retrieval failed')
+    const subscription = await result.json() as StripeSubscriptionSnapshot
+    if (subscription.id !== subscriptionId || subscription.livemode !== false) {
+      throw new Error('Stripe subscription mode or ID mismatch')
+    }
     const vendorId = subscription.metadata?.vendor_id
     const ownerId = subscription.metadata?.owner_id
-    if (!vendorId || !ownerId || !subscription.id) {
-      // A different Stripe product or manually managed subscription.
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+    const price = subscription.items?.data?.[0]?.price?.id
+    if (!vendorId || !ownerId || !uuid.test(vendorId) || !uuid.test(ownerId)
+        || subscription.items?.data?.length !== 1 || (price !== monthPrice && price !== yearPrice)) {
       return NextResponse.json({ received: true, skipped: true })
     }
-    processingStep = 'looking up verified vendor'
-    const { data: vendor, error: vendorError } = await admin.from('vendors')
-      .select('id,claimed_by,is_claimed').eq('id', vendorId).maybeSingle()
-    if (vendorError) throw vendorError
-    if (!vendor || !vendor.is_claimed || vendor.claimed_by !== ownerId) {
-      return NextResponse.json({ received: true, skipped: true })
-    }
+    const customerId = typeof subscription.customer === 'string' ? subscription.customer : subscription.customer?.id
+    if (!customerId) throw new Error('Subscription missing Stripe customer')
+    const { cancelAtPeriodEnd, currentPeriodEnd } = cancellationState(subscription)
 
-    const { monthPrice, yearPrice } = stripeTestConfig()
-    const price = subscription.items?.data?.[0]?.price?.id ?? null
-    if (price !== monthPrice && price !== yearPrice) {
-      return NextResponse.json({ received: true, skipped: true })
-    }
-    const customerId = typeof subscription.customer === 'string'
-      ? subscription.customer : subscription.customer?.id
-    if (!customerId) throw new Error('Subscription is missing a Stripe customer.')
-
-    processingStep = 'looking up current subscription'
-    const { data: current, error: lookupError } = await admin.from('vendor_subscriptions')
-      .select('last_stripe_event_at,stripe_subscription_id').eq('vendor_id', vendorId).maybeSingle()
-    if (lookupError) throw lookupError
-    if (current?.stripe_subscription_id && current.stripe_subscription_id !== subscription.id) {
-      // Do not overwrite an existing subscription with a different subscription.
-      return NextResponse.json({ received: true, skipped: true })
-    }
-    const incomingTime = new Date(event.created * 1000)
-    if (current?.last_stripe_event_at && new Date(current.last_stripe_event_at) > incomingTime) {
-      return NextResponse.json({ received: true, stale: true })
-    }
-
-    const periodEnd = subscription.items?.data?.[0]?.current_period_end
-    processingStep = 'upserting subscription'
-    const { error: upsertError } = await admin.from('vendor_subscriptions').upsert({
-      vendor_id: vendorId,
-      owner_id: ownerId,
-      stripe_customer_id: customerId,
-      stripe_subscription_id: subscription.id,
-      stripe_price_id: price,
-      billing_interval: price === monthPrice ? 'month' : 'year',
-      status: event.type === 'customer.subscription.deleted' ? 'canceled' : subscription.status,
-      cancel_at_period_end: !!subscription.cancel_at_period_end,
-      current_period_end: periodEnd ? new Date(periodEnd * 1000).toISOString() : null,
-      last_stripe_event_at: incomingTime.toISOString(),
-      updated_at: new Date().toISOString(),
-    }, { onConflict: 'vendor_id' })
-    if (upsertError) throw upsertError
-    return NextResponse.json({ received: true })
-  } catch (error) {
-    const details = error && typeof error === 'object' ? error as { code?: unknown; message?: unknown } : null
-    console.error('Stripe test webhook processing failed:', {
-      step: processingStep,
-      code: typeof details?.code === 'string' ? details.code : undefined,
-      message: typeof details?.message === 'string' ? details.message : error instanceof Error ? error.message : 'unknown',
+    // The ledger and billing state commit together, serialized by listing.
+    // A failed DB write rolls back the event so Stripe can safely retry.
+    const {data: outcome, error} = await admin.rpc('reconcile_vendor_stripe_test_event', {
+      p_event_id: event.id,
+      p_event_created: new Date(event.created * 1000).toISOString(),
+      p_vendor_id: vendorId,
+      p_owner_id: ownerId,
+      p_customer_id: customerId,
+      p_subscription_id: subscription.id,
+      p_price_id: price,
+      p_interval: price === monthPrice ? 'month' : 'year',
+      p_status: subscription.status,
+      p_cancel: cancelAtPeriodEnd,
+      p_period_end: currentPeriodEnd,
     })
-    if (ledgerInserted && event?.id) {
-      // Allow Stripe retries after transient processing errors.
-      try { await billingAdmin().from('stripe_webhook_events').delete().eq('event_id', event.id) } catch {}
-    }
+    if (error) throw error
+    return NextResponse.json({ received: true, duplicate: outcome === 'duplicate', skipped: outcome === 'skipped', stale: outcome === 'stale' })
+  } catch (error) {
+    // Never log payloads, customer identifiers, credentials or secret URLs.
+    console.error('Stripe test webhook reconciliation failed', {
+      code: error && typeof error === 'object' && 'code' in error ? error.code : undefined,
+    })
     return NextResponse.json({ error: 'Webhook processing failed' }, { status: 500 })
   }
 }

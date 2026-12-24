@@ -33,13 +33,13 @@ export default async function VendorDashboardPage() {
     process.env.STRIPE_PRICE_YEARLY?.startsWith('price_') &&
     process.env.STRIPE_WEBHOOK_SECRET?.startsWith('whsec_') &&
     process.env.SUPABASE_SERVICE_ROLE_KEY)
-  const subscriptions = new Map<string, string>()
+  const subscriptions = new Map<string, {status: string; cancel_at_period_end: boolean; current_period_end: string | null}>()
   if (billingEnabled && listings?.length) {
     const { data, error } = await billingAdmin().from('vendor_subscriptions')
-      .select('vendor_id,status').eq('owner_id', user.id)
+      .select('vendor_id,status,cancel_at_period_end,current_period_end').eq('owner_id', user.id)
       .in('vendor_id', listings.map(vendor => vendor.id))
     if (error) console.error('Could not load billing status:', error.message)
-    else for (const subscription of data ?? []) subscriptions.set(subscription.vendor_id, subscription.status)
+    else for (const subscription of data ?? []) subscriptions.set(subscription.vendor_id, subscription)
   }
 
   const [inbox, entitlements] = await Promise.all([
@@ -94,7 +94,7 @@ export default async function VendorDashboardPage() {
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               {listings.map(vendor => (
                 <div key={vendor.id} className="rounded-2xl border border-border-soft bg-white p-6 shadow-sm">
-                  <ListingBadges verified={vendor.is_claimed} premiumPreview={subscriptions.get(vendor.id) === 'active'} />
+                  <ListingBadges verified={vendor.is_claimed} premiumPreview={entitlements.get(vendor.id)?.premiumPreview ?? false} />
                   <h3 className="mt-2 font-[family-name:var(--font-heading)] text-xl text-plum">{vendor.name}</h3>
                   <p className="mt-1 text-sm text-muted">{vendor.city} · {vendor.is_published ? 'Published' : 'Unpublished'}</p>
                   <p className="mt-3 text-sm text-muted line-clamp-2">{vendor.description || 'Add a description to introduce your business.'}</p>
@@ -110,7 +110,7 @@ export default async function VendorDashboardPage() {
                       <div key={label} className="flex items-center gap-1.5"><dt>{label}</dt><dd className="font-semibold text-plum">{inbox.error ? '—' : count}</dd></div>
                     ))}
                   </dl>
-                  <BillingActions vendorId={vendor.id} status={subscriptions.get(vendor.id) ?? null} enabled={billingEnabled} />
+                  <BillingActions vendorId={vendor.id} status={subscriptions.get(vendor.id)?.status ?? null} cancelAtPeriodEnd={subscriptions.get(vendor.id)?.cancel_at_period_end ?? false} periodEnd={subscriptions.get(vendor.id)?.current_period_end ?? null} enabled={billingEnabled} />
                   <div className="mt-6 flex flex-wrap gap-3">
                     <Link href={`/vendor/dashboard/${vendor.id}`} className="rounded-xl bg-plum px-4 py-2.5 text-sm font-medium text-white">Manage listing</Link>
                     <Link href={`/vendor/dashboard/${vendor.id}/reviews`} className="rounded-xl border border-border-soft px-4 py-2.5 text-sm font-medium text-plum">Customer reviews</Link>

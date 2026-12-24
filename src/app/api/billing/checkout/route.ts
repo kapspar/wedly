@@ -23,9 +23,12 @@ export async function POST(request: Request) {
 
     const admin = billingAdmin()
     const { data: existing, error: lookupError } = await admin.from('vendor_subscriptions')
-      .select('status,stripe_customer_id').eq('vendor_id', vendorId).maybeSingle()
+      .select('status,stripe_customer_id,owner_id').eq('vendor_id', vendorId).maybeSingle()
     if (lookupError) throw lookupError
-    if (existing && ['active', 'past_due', 'unpaid', 'incomplete', 'trialing'].includes(existing.status)) {
+    if (existing && existing.owner_id !== user.id) {
+      return NextResponse.json({ error: 'Billing ownership needs support review before checkout.' }, { status: 409 })
+    }
+    if (existing && ['active', 'past_due', 'unpaid', 'incomplete', 'trialing', 'paused'].includes(existing.status)) {
       return NextResponse.json({ error: 'A subscription already exists. Use Billing settings or contact support.' }, { status: 409 })
     }
 
