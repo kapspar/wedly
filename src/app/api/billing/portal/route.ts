@@ -21,7 +21,7 @@ export async function POST(request: Request) {
     if (!vendor) return NextResponse.json({ error: 'Business ownership required' }, { status: 403 })
 
     const { data: subscription, error } = await billingAdmin().from('vendor_subscriptions')
-      .select('stripe_customer_id').eq('vendor_id', vendor.id).eq('owner_id', user.id).maybeSingle()
+      .select('stripe_customer_id').eq('vendor_id', vendor.id).eq('owner_id', user.id).eq('livemode', false).maybeSingle()
     if (error) throw error
     if (!subscription?.stripe_customer_id) {
       return NextResponse.json({ error: 'No Stripe billing account for this listing' }, { status: 404 })

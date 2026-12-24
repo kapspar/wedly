@@ -23,7 +23,7 @@ export async function POST(request: Request) {
 
     const admin = billingAdmin()
     const { data: existing, error: lookupError } = await admin.from('vendor_subscriptions')
-      .select('status,stripe_customer_id,owner_id').eq('vendor_id', vendorId).maybeSingle()
+      .select('status,stripe_customer_id,owner_id').eq('vendor_id', vendorId).eq('livemode', false).maybeSingle()
     if (lookupError) throw lookupError
     if (existing && existing.owner_id !== user.id) {
       return NextResponse.json({ error: 'Billing ownership needs support review before checkout.' }, { status: 409 })
@@ -99,12 +99,12 @@ export async function POST(request: Request) {
     } catch (error) {
       // Failed Stripe requests should not block a new checkout for 35 minutes.
       await admin.from('vendor_checkout_reservations').delete()
-        .eq('vendor_id', vendorId).eq('reservation_token', reservationToken)
+        .eq('vendor_id', vendorId).eq('livemode', false).eq('reservation_token', reservationToken)
       throw error
     }
     const { error: saveError } = await admin.from('vendor_checkout_reservations')
       .update({ stripe_session_id: session.id })
-      .eq('vendor_id', vendorId).eq('reservation_token', reservationToken)
+      .eq('vendor_id', vendorId).eq('livemode', false).eq('reservation_token', reservationToken)
     if (saveError) throw saveError
     return NextResponse.json({ url: session.url })
   } catch (error) {

@@ -31,7 +31,7 @@ export async function vendorEntitlements(vendors: Array<{
 
   const { data, error } = await billingAdmin().from('vendor_subscriptions')
     .select('vendor_id,owner_id,status,stripe_subscription_id,current_period_end')
-    .in('vendor_id', eligible.map(vendor => vendor.id))
+    .eq('livemode', false).in('vendor_id', eligible.map(vendor => vendor.id))
   if (error) {
     console.error('Could not resolve listing entitlements:', error.code)
     return result

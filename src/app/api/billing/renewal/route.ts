@@ -23,7 +23,7 @@ export async function POST(request: Request) {
     if (!vendor) return NextResponse.json({ error: 'Business ownership required' }, { status: 403 })
 
     const { data: record, error } = await billingAdmin().from('vendor_subscriptions')
-      .select('stripe_customer_id,stripe_subscription_id').eq('vendor_id', vendorId).eq('owner_id', user.id).maybeSingle()
+      .select('stripe_customer_id,stripe_subscription_id').eq('vendor_id', vendorId).eq('owner_id', user.id).eq('livemode', false).maybeSingle()
     if (error) throw error
     if (!record?.stripe_customer_id || !record?.stripe_subscription_id)
       return NextResponse.json({ error: 'No subscription for this listing' }, { status: 404 })

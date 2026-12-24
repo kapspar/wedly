@@ -62,8 +62,11 @@ export async function POST(request: Request) {
     // Billing must be canceled in Stripe *before* deleting the account;
     // otherwise customers could be charged after losing their login.
     const { data: subscriptions, error: subscriptionError } = await admin.from('vendor_subscriptions')
-      .select('vendor_id,stripe_customer_id,stripe_subscription_id').eq('owner_id',user.id)
+      .select('vendor_id,stripe_customer_id,stripe_subscription_id,livemode').eq('owner_id',user.id)
     if (subscriptionError) throw subscriptionError
+    if ((subscriptions??[]).some(subscription=>subscription.livemode)) {
+      return NextResponse.json({error:'Live billing requires support review before account deletion.'},{status:409})
+    }
     if ((subscriptions??[]).length) {
       const secret=process.env.STRIPE_SECRET_KEY
       if (!secret?.startsWith('sk_test_')) {
