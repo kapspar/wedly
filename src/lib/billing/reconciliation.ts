@@ -50,3 +50,29 @@ export function cancellationState(subscription: StripeSubscriptionSnapshot) {
     currentPeriodEnd: paidEnd === null ? null : new Date(paidEnd * 1000).toISOString(),
   }
 }
+
+/** Verify the live Stripe snapshot (in test mode for now) before changing renewal. */
+export function canManageRenewal(subscription: StripeSubscriptionSnapshot, expected: {
+  subscriptionId: string
+  customerId: string
+  vendorId: string
+  ownerId: string
+  priceIds: readonly string[]
+}, now: number) {
+  const customer = typeof subscription.customer === 'string' ? subscription.customer : subscription.customer?.id
+  const periodEnd = cancellationState(subscription).currentPeriodEnd
+  return subscription.livemode === false && subscription.id === expected.subscriptionId &&
+    customer === expected.customerId && subscription.metadata?.vendor_id === expected.vendorId &&
+    subscription.metadata?.owner_id === expected.ownerId && subscription.status === 'active' &&
+    subscription.items?.data?.length === 1 &&
+    expected.priceIds.includes(subscription.items.data[0].price?.id ?? '') &&
+    periodEnd !== null && Date.parse(periodEnd) > now
+}
+
+export function renewalUpdateForm(autoRenew: boolean) {
+  // Do not alter the price, quantity, billing cycle, or create adjustments.
+  return new URLSearchParams({
+    cancel_at_period_end: String(!autoRenew),
+    proration_behavior: 'none',
+  })
+}

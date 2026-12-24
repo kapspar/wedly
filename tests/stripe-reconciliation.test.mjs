@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { eventSubscriptionId, cancellationState } from '../src/lib/billing/reconciliation.ts'
+import { eventSubscriptionId, cancellationState, canManageRenewal, renewalUpdateForm } from '../src/lib/billing/reconciliation.ts'
 const sub = {id:'sub_qa', customer:'cus_qa', status:'active', items:{data:[{current_period_end:2000000000}]}}
 test('recognizes only subscription lifecycle event references',()=>{
   assert.equal(eventSubscriptionId('customer.subscription.updated',{id:'sub_qa'}),'sub_qa')
@@ -22,4 +22,18 @@ test('new Stripe cancel_at maps to scheduled cancellation and caps paid-through 
 test('legacy subscription period fallback and missing period fail closed',()=>{
   assert.equal(cancellationState({id:'sub_qa',customer:'cus_qa',status:'active',current_period_end:2000000000}).currentPeriodEnd,new Date(2000000000*1000).toISOString())
   assert.equal(cancellationState({id:'sub_qa',customer:'cus_qa',status:'active'}).currentPeriodEnd,null)
+})
+
+test('renewal changes require matching owner, customer, vendor, approved price, mode, and paid period',()=>{
+  const target={subscriptionId:'sub_qa',customerId:'cus_qa',vendorId:'vendor_qa',ownerId:'owner_qa',priceIds:['price_month','price_year']}
+  const snapshot={...sub,livemode:false,metadata:{vendor_id:'vendor_qa',owner_id:'owner_qa'},items:{data:[{price:{id:'price_month'},current_period_end:2000000000}]}}
+  assert.equal(canManageRenewal(snapshot,target,1999999000000),true)
+  for(const altered of [{livemode:true},{customer:'cus_other'},{id:'sub_other'},{metadata:{vendor_id:'vendor_other',owner_id:'owner_qa'}},{metadata:{vendor_id:'vendor_qa',owner_id:'owner_other'}},{status:'canceled'},{items:{data:[{price:{id:'price_other'},current_period_end:2000000000}]}}]){
+    assert.equal(canManageRenewal({...snapshot,...altered},target,1999999000000),false)
+  }
+  assert.equal(canManageRenewal(snapshot,target,2000000000000),false)
+})
+test('renewal on and off are explicit, repeatable, and never alter price or invoice immediately',()=>{
+  assert.deepEqual(Object.fromEntries(renewalUpdateForm(false)),{cancel_at_period_end:'true',proration_behavior:'none'})
+  assert.deepEqual(Object.fromEntries(renewalUpdateForm(true)),{cancel_at_period_end:'false',proration_behavior:'none'})
 })
