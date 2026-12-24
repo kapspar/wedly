@@ -51,10 +51,10 @@ export default async function EditVendorPage({ params }: { params: Promise<{ ven
   })
   const badge = (await vendorEntitlements([{ id:vendor.id, claimed_by:vendor.claimed_by, is_claimed:vendor.is_claimed }])).get(vendor.id)
   const today=new Date().toISOString().slice(0,10)
-  const {data:availability}=badge?.premiumPreview?await billingAdmin().from('vendor_availability')
+  const {data:availability}=badge?.premiumAccess?await billingAdmin().from('vendor_availability')
     .select('available_date,status').eq('vendor_id',vendor.id)
     .gte('available_date',today).order('available_date').limit(366):{data:[] as {available_date:string;status:string}[]}
-  const {data:premiumProfile}=badge?.premiumPreview?await billingAdmin().from('vendor_premium_profiles')
+  const {data:premiumProfile}=badge?.premiumAccess?await billingAdmin().from('vendor_premium_profiles')
     .select('packages,faqs,highlights,video_urls').eq('vendor_id',vendor.id).maybeSingle():
     {data:null}
   return (
@@ -86,17 +86,17 @@ export default async function EditVendorPage({ params }: { params: Promise<{ ven
           <VendorListingEditor vendor={vendor} />
           {photoError
             ? <p id="listing-images" role="alert" className="mt-6 scroll-mt-24 text-sm text-red-700">Photos are unavailable. Refresh the page to try again.</p>
-            : <VendorPortfolioEditor vendorId={vendor.id} initialPhotos={photos ?? []} premium={badge?.premiumPreview ?? false} />}
+            : <VendorPortfolioEditor vendorId={vendor.id} initialPhotos={photos ?? []} premium={badge?.premiumAccess ?? false} />}
           <VendorTaxonomyEditor vendorId={vendor.id} primaryCategoryId={vendor.category_id} categories={categories.data ?? []}
             services={services.data ?? []} initialCategories={(memberships.data ?? []).map(row => row.category_id)}
             initialServices={(serviceMemberships.data ?? []).map(row => row.service_id)} />
           {experience.error || memberships.error || categories.error
             ? <p id="experience" role="alert" className="mt-6 scroll-mt-24 rounded-xl bg-white p-4 text-sm text-red-700">Wedding experience is unavailable. Refresh the page to try again.</p>
             : <VendorExperienceEditor vendorId={vendor.id} categories={experienceCategories} initial={experience.data} />}
-          <div id="premium" className="mt-8 scroll-mt-24">{badge?.premiumPreview?<VendorAvailabilityCalendar vendorId={vendor.id} initialEntries={availability??[]} editable/>:<p className="rounded-xl bg-white p-6 text-sm text-muted">The availability calendar is a Premium Preview benefit. Subscribe to unlock date publishing.</p>}</div>
-          <div className="mt-8">{badge?.premiumPreview?
+          <div id="premium" className="mt-8 scroll-mt-24">{badge?.premiumAccess?<VendorAvailabilityCalendar vendorId={vendor.id} initialEntries={availability??[]} editable/>:<p className="rounded-xl bg-white p-6 text-sm text-muted">The availability calendar is a Premium benefit. Subscribe to unlock date publishing.</p>}</div>
+          <div className="mt-8">{badge?.premiumAccess?
             <PremiumProfileEditor vendorId={vendor.id} initial={premiumProfile as PremiumProfileData|null}/>:
-            <p className="rounded-xl bg-white p-6 text-sm text-muted">Enhanced packages, FAQs, highlights and videos are Premium Preview benefits.</p>
+            <p className="rounded-xl bg-white p-6 text-sm text-muted">Enhanced packages, FAQs, highlights and videos are Premium benefits.</p>
           }</div>
         </div>
       </main>

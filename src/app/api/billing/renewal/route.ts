@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
-import { billingAdmin, stripeTestConfig, validOrigin } from '@/lib/billing/stripe'
+import { billingMode, billingAdmin, stripeConfig, validOrigin } from '@/lib/billing/stripe'
 import { canManageRenewal, cancellationState, renewalUpdateForm, type StripeSubscriptionSnapshot } from '@/lib/billing/reconciliation'
 
 export const runtime = 'nodejs'
@@ -15,6 +15,7 @@ export async function POST(request: Request) {
   }
   const { vendorId, autoRenew } = input
   try {
+    const live=await billingMode()
     const supabase = await createClient()
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return NextResponse.json({ error: 'Sign in first' }, { status: 401 })
@@ -23,12 +24,12 @@ export async function POST(request: Request) {
     if (!vendor) return NextResponse.json({ error: 'Business ownership required' }, { status: 403 })
 
     const { data: record, error } = await billingAdmin().from('vendor_subscriptions')
-      .select('stripe_customer_id,stripe_subscription_id').eq('vendor_id', vendorId).eq('owner_id', user.id).eq('livemode', false).maybeSingle()
+      .select('stripe_customer_id,stripe_subscription_id').eq('vendor_id', vendorId).eq('owner_id', user.id).eq('livemode', live).maybeSingle()
     if (error) throw error
     if (!record?.stripe_customer_id || !record?.stripe_subscription_id)
       return NextResponse.json({ error: 'No subscription for this listing' }, { status: 404 })
-    const config = stripeTestConfig()
-    const expected = { subscriptionId: record.stripe_subscription_id, customerId: record.stripe_customer_id,
+    const config = stripeConfig(live)
+    const expected = { livemode:live, subscriptionId: record.stripe_subscription_id, customerId: record.stripe_customer_id,
       vendorId, ownerId: user.id, priceIds: [config.monthPrice, config.yearPrice] }
     const url = 'https://api.stripe.com/v1/subscriptions/' + encodeURIComponent(expected.subscriptionId)
     const headers = { Authorization: 'Bearer ' + config.secret }

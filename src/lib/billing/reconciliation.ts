@@ -1,6 +1,7 @@
 export type StripeSubscriptionSnapshot = {
   id: string
   livemode?: boolean
+  latest_invoice?: { status?:string; amount_paid?:number; currency?:string } | null
   customer: string | { id: string }
   status: string
   cancel_at_period_end?: boolean
@@ -28,7 +29,8 @@ const checkoutEvents = new Set(['checkout.session.completed','checkout.session.a
 export function eventSubscriptionId(type: string, object: StripeBillingEventObject | null | undefined): string | null {
   if (!object) return null
   let reference: StripeReference | undefined
-  if (subscriptionEvents.has(type)) reference = object.id
+  if (type === 'checkout.session.async_payment_failed' && object.mode === 'subscription') reference = object.subscription
+  else if (subscriptionEvents.has(type)) reference = object.id
   else if (invoiceEvents.has(type)) reference = object.parent?.subscription_details?.subscription ?? object.subscription
   else if (checkoutEvents.has(type) && object.mode === 'subscription' && object.payment_status === 'paid') reference = object.subscription
   const id = typeof reference === 'string' ? reference : reference?.id
@@ -51,17 +53,18 @@ export function cancellationState(subscription: StripeSubscriptionSnapshot) {
   }
 }
 
-/** Verify the live Stripe snapshot (in test mode for now) before changing renewal. */
+/** Verify the live Stripe snapshot before changing renewal. */
 export function canManageRenewal(subscription: StripeSubscriptionSnapshot, expected: {
   subscriptionId: string
   customerId: string
   vendorId: string
   ownerId: string
+  livemode?: boolean
   priceIds: readonly string[]
 }, now: number) {
   const customer = typeof subscription.customer === 'string' ? subscription.customer : subscription.customer?.id
   const periodEnd = cancellationState(subscription).currentPeriodEnd
-  return subscription.livemode === false && subscription.id === expected.subscriptionId &&
+  return subscription.livemode === (expected.livemode ?? false) && subscription.id === expected.subscriptionId &&
     customer === expected.customerId && subscription.metadata?.vendor_id === expected.vendorId &&
     subscription.metadata?.owner_id === expected.ownerId && subscription.status === 'active' &&
     subscription.items?.data?.length === 1 &&

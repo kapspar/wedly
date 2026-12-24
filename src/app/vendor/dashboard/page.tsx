@@ -4,7 +4,7 @@ import { createClient } from '@/lib/supabase/server'
 import Navbar from '@/components/layout/Navbar'
 import Footer from '@/components/layout/Footer'
 import BillingActions from '@/components/vendors/BillingActions'
-import { billingAdmin } from '@/lib/billing/stripe'
+import { billingAdmin, billingMode, billingReady, checkoutReady } from '@/lib/billing/stripe'
 import { vendorEntitlements } from '@/lib/vendors/entitlements'
 import { inboxMetricCards, type InboxMetrics } from '@/lib/vendors/inbox'
 import ListingBadges from '@/components/vendors/ListingBadges'
@@ -28,17 +28,14 @@ export default async function VendorDashboardPage() {
       .eq('requester_id', user.id).order('created_at', { ascending: false }).limit(30),
   ])
 
-  const billingEnabled = !!(process.env.STRIPE_SECRET_KEY?.startsWith('sk_test_') &&
-    process.env.STRIPE_PRICE_MONTHLY?.startsWith('price_') &&
-    process.env.STRIPE_PRICE_YEARLY?.startsWith('price_') &&
-    process.env.STRIPE_WEBHOOK_SECRET?.startsWith('whsec_') &&
-    process.env.SUPABASE_SERVICE_ROLE_KEY)
+  const live=await billingMode().catch(()=>null)
+  let billingEnabled=live!==null && billingReady(live)
   const subscriptions = new Map<string, {status: string; cancel_at_period_end: boolean; current_period_end: string | null}>()
   if (billingEnabled && listings?.length) {
     const { data, error } = await billingAdmin().from('vendor_subscriptions')
-      .select('vendor_id,status,cancel_at_period_end,current_period_end').eq('owner_id', user.id).eq('livemode', false)
+      .select('vendor_id,status,cancel_at_period_end,current_period_end').eq('owner_id', user.id).eq('livemode', live===true)
       .in('vendor_id', listings.map(vendor => vendor.id))
-    if (error) console.error('Could not load billing status:', error.message)
+    if (error) billingEnabled=false
     else for (const subscription of data ?? []) subscriptions.set(subscription.vendor_id, subscription)
   }
 
@@ -94,7 +91,7 @@ export default async function VendorDashboardPage() {
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               {listings.map(vendor => (
                 <div key={vendor.id} className="rounded-2xl border border-border-soft bg-white p-6 shadow-sm">
-                  <ListingBadges verified={vendor.is_claimed} premiumPreview={entitlements.get(vendor.id)?.premiumPreview ?? false} />
+                  <ListingBadges verified={vendor.is_claimed} premium={entitlements.get(vendor.id)?.premium} premiumPreview={entitlements.get(vendor.id)?.premiumPreview ?? false} />
                   <h3 className="mt-2 font-[family-name:var(--font-heading)] text-xl text-plum">{vendor.name}</h3>
                   <p className="mt-1 text-sm text-muted">{vendor.city} · {vendor.is_published ? 'Published' : 'Unpublished'}</p>
                   <p className="mt-3 text-sm text-muted line-clamp-2">{vendor.description || 'Add a description to introduce your business.'}</p>
@@ -106,11 +103,11 @@ export default async function VendorDashboardPage() {
                     <p className="mt-2 text-xs text-muted">{[vendor.name, vendor.city, vendor.description].filter(v => v?.trim()).length} of 3 basic fields completed · Name, city and description</p>
                   </div>
                   <dl className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted">
-                    {inboxMetricCards(inboxByVendor.get(vendor.id), entitlements.get(vendor.id)?.premiumPreview ?? false).map(([label, count]) => (
+                    {inboxMetricCards(inboxByVendor.get(vendor.id), entitlements.get(vendor.id)?.premiumAccess ?? false).map(([label, count]) => (
                       <div key={label} className="flex items-center gap-1.5"><dt>{label}</dt><dd className="font-semibold text-plum">{inbox.error ? '—' : count}</dd></div>
                     ))}
                   </dl>
-                  <BillingActions vendorId={vendor.id} status={subscriptions.get(vendor.id)?.status ?? null} cancelAtPeriodEnd={subscriptions.get(vendor.id)?.cancel_at_period_end ?? false} periodEnd={subscriptions.get(vendor.id)?.current_period_end ?? null} enabled={billingEnabled} />
+                  <BillingActions live={live===true} checkout={live!==null && checkoutReady(live)} vendorId={vendor.id} status={subscriptions.get(vendor.id)?.status ?? null} cancelAtPeriodEnd={subscriptions.get(vendor.id)?.cancel_at_period_end ?? false} periodEnd={subscriptions.get(vendor.id)?.current_period_end ?? null} enabled={billingEnabled} />
                   <div className="mt-6 flex flex-wrap gap-3">
                     <Link href={`/vendor/dashboard/${vendor.id}`} className="rounded-xl bg-plum px-4 py-2.5 text-sm font-medium text-white">Manage listing</Link>
                     <Link href={`/vendor/dashboard/${vendor.id}/reviews`} className="rounded-xl border border-border-soft px-4 py-2.5 text-sm font-medium text-plum">Customer reviews</Link>
@@ -155,7 +152,7 @@ export default async function VendorDashboardPage() {
               ))}
             </div>
           ) : <p className="mt-3 text-sm text-muted">No new business submissions.</p>}
-          <p className="mt-10 text-xs text-muted">The free plan includes one directory cover photo. Premium billing is in test mode. Premium Preview badges reflect testing only; live paid benefits are not yet available.</p>
+          <p className="mt-10 text-xs text-muted">The free plan includes one directory cover photo. {live===false?'Test checkout uses simulated payments only.':''}</p>
         </div>
       </main>
       <Footer />

@@ -1,14 +1,18 @@
 'use client'
 
+import { termsVersion } from '@/lib/billing/live'
 import { useState } from 'react'
 
-export default function BillingActions({ vendorId, status, enabled, cancelAtPeriodEnd = false, periodEnd = null }: {
+export default function BillingActions({ live, checkout, vendorId, status, enabled, cancelAtPeriodEnd = false, periodEnd = null }: {
   vendorId: string
   status: string | null
   enabled: boolean
+  live: boolean
+  checkout: boolean
   cancelAtPeriodEnd?: boolean
   periodEnd?: string | null
 }) {
+  const [accepted,setAccepted]=useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [renewal, setRenewal] = useState(!cancelAtPeriodEnd)
@@ -23,7 +27,7 @@ export default function BillingActions({ vendorId, status, enabled, cancelAtPeri
       const response = await fetch('/api/billing/' + route, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ vendorId, ...(interval ? { interval } : {}) }),
+        body: JSON.stringify({ vendorId, terms:live && accepted?termsVersion:undefined, ...(interval ? { interval } : {}) }),
       })
       const data = await response.json() as { url?: string; error?: string }
       if (!response.ok || !data.url) throw new Error(data.error ?? 'Billing could not be opened.')
@@ -58,7 +62,7 @@ export default function BillingActions({ vendorId, status, enabled, cancelAtPeri
 
   return (
     <div className="mt-4 rounded-xl border border-border-soft bg-primary-soft/20 p-4">
-      <p className="font-medium text-plum">Premium · Stripe test mode</p>
+      <p className="font-medium text-plum">Premium{!live && ' · Stripe test mode'}</p>
       <p className="mt-1 text-sm text-muted">$29 CAD/month or $290 CAD/year (two months free). No free trial.</p>
       <p className="mt-1 text-xs text-muted">
         {status ? `Stripe subscription: ${status.replaceAll('_', ' ')}` : 'Currently on the free plan.'}
@@ -83,24 +87,25 @@ export default function BillingActions({ vendorId, status, enabled, cancelAtPeri
             : ' at the end of this billing period'}. Turn auto-renewal back on before this date to resume renewal.
         </p>
       )}
-      {!enabled ? (
-        <p className="mt-3 text-sm text-muted">Premium test checkout is not configured yet. Your free listing remains available.</p>
+      {!enabled || (!active && !checkout) ? (
+        <p className="mt-3 text-sm text-muted">Billing is temporarily unavailable. Your free listing remains available.</p>
       ) : (
         <div className="mt-3 flex flex-wrap gap-2">
           {active ? (
             <button type="button" disabled={busy} onClick={() => void openBilling('portal')}
               className="rounded-xl border border-primary px-4 py-2 text-sm font-medium text-plum disabled:opacity-50">
-              Manage test billing
+              Manage billing
             </button>
           ) : (
             <>
-              <button type="button" disabled={busy} onClick={() => void openBilling('checkout', 'month')}
+              {live && <label className="w-full text-sm"><input type="checkbox" checked={accepted} onChange={e=>setAccepted(e.target.checked)}/> I agree to the <a className="underline" href="/terms#plans" target="_blank" rel="noopener">subscription terms</a>. My selected plan renews automatically at the price shown until I turn off auto-renewal in billing settings.</label>}
+              <button type="button" disabled={busy || (live && !accepted)} onClick={() => void openBilling('checkout', 'month')}
                 className="rounded-xl bg-plum px-4 py-2 text-sm font-medium text-white disabled:opacity-50">
-                Test monthly checkout
+                {live?'Subscribe · $29 CAD/month':'Test monthly checkout'}
               </button>
-              <button type="button" disabled={busy} onClick={() => void openBilling('checkout', 'year')}
+              <button type="button" disabled={busy || (live && !accepted)} onClick={() => void openBilling('checkout', 'year')}
                 className="rounded-xl border border-primary px-4 py-2 text-sm font-medium text-plum disabled:opacity-50">
-                Test annual checkout
+                {live?'Subscribe · $290 CAD/year':'Test annual checkout'}
               </button>
             </>
           )}

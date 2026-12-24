@@ -15,6 +15,7 @@ interface VendorCardProps {
     vendor_categories?: { name: string } | null
     is_featured: boolean
     verified?: boolean
+    premium?: boolean
     premiumPreview?: boolean
   }
 }
@@ -44,7 +45,7 @@ export default function VendorCard({ vendor, imagePath }: VendorCardProps) {
           <h3 className="font-[family-name:var(--font-heading)] text-base text-ink mb-1">
             {vendor.name}
           </h3>
-          <div className="mb-2"><ListingBadges verified={vendor.verified} premiumPreview={vendor.premiumPreview} compact /></div>
+          <div className="mb-2"><ListingBadges verified={vendor.verified} premium={vendor.premium} premiumPreview={vendor.premiumPreview} compact /></div>
           {vendor.vendor_categories?.name && (
             <p className="mb-1 text-xs font-medium text-plum">{vendor.vendor_categories.name}</p>
           )}

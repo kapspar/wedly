@@ -52,8 +52,8 @@ export async function POST(request: Request) {
     .select('id,claimed_by,is_claimed').eq('id', vendorId).maybeSingle()
   if (vendorError || !vendor?.is_claimed || vendor.claimed_by !== user.id)
     return response('Verified listing ownership required.', 403)
-  if (!(await vendorEntitlements([vendor])).get(vendor.id)?.premiumPreview)
-    return response('Premium Preview required to manage leads.', 403)
+  if (!(await vendorEntitlements([vendor])).get(vendor.id)?.premiumAccess)
+    return response('Premium required to manage leads.', 403)
 
   const { data, error } = await admin.rpc('save_vendor_inquiry_lead', {
     p_vendor: vendorId, p_owner: user.id, p_inquiry: inquiryId, p_stage: stage,
@@ -64,6 +64,6 @@ export async function POST(request: Request) {
     return response('Could not update the lead.', 500)
   }
   if (data === 'missing') return response('Inquiry not found for this business.', 404)
-  if (data !== 'ok') return response('Verified owner with active Premium Preview required.', 403)
+  if (data !== 'ok') return response('Verified owner with active Premium required.', 403)
   return NextResponse.json({ ok: true })
 }

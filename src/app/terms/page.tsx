@@ -46,7 +46,8 @@ export default function TermsOfServicePage() {
     </>},
     {id:'plans',title:'Free features, Premium and promotions',body:<>
       <p>PlanWedly may offer free vendor listings, optional Premium features and separately labelled Featured promotions. The specific included features, prices, billing period and availability will be shown in the service or checkout flow as features become commercially available.</p>
-      <p><strong>Current testing notice:</strong> Premium subscriptions currently operate in Stripe test mode. Test charges and Premium Preview indicators do not mean that PlanWedly is charging real money for a commercial subscription. Live paid subscriptions will require a separate production launch and clear checkout terms.</p>
+      <p>Checkouts labelled test mode simulate payment. Live Vendor Premium costs $29 CAD per month or $290 CAD per year per listing, with no trial. The first payment is due at checkout. Subscriptions renew automatically at the selected interval until cancelled.</p>
+      <p>Turn off auto-renewal in the vendor dashboard before the next billing date to stop future renewals. Access continues through the paid period. Contact support for refund requests. Applicable statutory rights are unaffected.</p>
       <p>If commercial paid plans are introduced, their published checkout terms will describe recurring charges, renewal, cancellation and any applicable refund terms before a purchase is completed. PlanWedly does not promise that every future feature or planned integration will become available by a particular date.</p>
     </>},
     {id:'third-parties',title:'External websites and service providers',body:<>
