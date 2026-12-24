@@ -36,7 +36,7 @@ export default async function VendorDashboardPage() {
   const subscriptions = new Map<string, {status: string; cancel_at_period_end: boolean; current_period_end: string | null}>()
   if (billingEnabled && listings?.length) {
     const { data, error } = await billingAdmin().from('vendor_subscriptions')
-      .select('vendor_id,status,cancel_at_period_end,current_period_end').eq('owner_id', user.id)
+      .select('vendor_id,status,cancel_at_period_end,current_period_end').eq('owner_id', user.id).eq('livemode', false)
       .in('vendor_id', listings.map(vendor => vendor.id))
     if (error) console.error('Could not load billing status:', error.message)
     else for (const subscription of data ?? []) subscriptions.set(subscription.vendor_id, subscription)
