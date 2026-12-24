@@ -10,6 +10,7 @@ import {
   Sparkles,
   AlertCircle,
   ArrowRight,
+  Search,
   CalendarDays,
   ListChecks,
 } from 'lucide-react'
@@ -32,12 +33,38 @@ export default async function DashboardPage() {
   const { data: isStaff } = await supabase.rpc('is_admin')
   if (isStaff) redirect('/admin')
 
-  const { data: wedding } = await supabase
+  const { data: wedding, error: weddingError } = await supabase
     .from('weddings')
     .select('*')
         .maybeSingle()
 
-  if (!wedding) redirect('/onboarding')
+  if (weddingError) return <><Navbar/><main className="min-h-[65vh] bg-ivory px-4 py-16"><div className="mx-auto max-w-2xl rounded-2xl border border-border-soft bg-white p-6 text-sm text-muted" role="alert">Your account could not be loaded. Please refresh or try again later.</div></main><Footer/></>
+  if (!wedding) return (
+    <><Navbar/><main className="min-h-[70vh] bg-ivory">
+      <div className="mx-auto max-w-4xl px-4 py-10 sm:py-16">
+        <h1 className="font-[family-name:var(--font-heading)] text-3xl sm:text-4xl text-plum">Welcome to PlanWedly</h1>
+        <p className="mt-2 text-sm text-muted">Find the right vendors, or start organizing your wedding at your own pace.</p>
+        <div className="mt-7 grid gap-4 sm:grid-cols-2">
+          <Link href="/vendors" className="group rounded-2xl border border-border-soft bg-white p-6 shadow-sm hover:border-primary/50 transition-colors">
+            <Search className="mb-4 h-7 w-7 text-primary" aria-hidden="true"/>
+            <h2 className="text-lg font-semibold text-plum">Find vendors</h2>
+            <p className="mt-2 text-sm text-muted">Browse businesses, compare services and contact the ones you like.</p>
+            <span className="mt-4 inline-flex items-center gap-2 text-sm font-medium text-primary">Browse vendors <ArrowRight className="h-4 w-4"/></span>
+          </Link>
+          <Link href="/onboarding" className="group rounded-2xl border border-border-soft bg-white p-6 shadow-sm hover:border-primary/50 transition-colors">
+            <Heart className="mb-4 h-7 w-7 text-primary" aria-hidden="true"/>
+            <h2 className="text-lg font-semibold text-plum">Start my wedding plan</h2>
+            <p className="mt-2 text-sm text-muted">Set up your shared budget, guest list, itinerary and checklist when you are ready.</p>
+            <span className="mt-4 inline-flex items-center gap-2 text-sm font-medium text-primary">Start planning <ArrowRight className="h-4 w-4"/></span>
+          </Link>
+        </div>
+        <div className="mt-5 grid gap-3 sm:grid-cols-2">
+          <Link href="/saved" className="flex items-center justify-between gap-3 rounded-xl border border-border-soft bg-white p-4 text-sm font-medium text-plum hover:border-primary/50"><span className="flex items-center gap-2"><Bookmark className="h-5 w-5 text-primary"/> Saved vendors</span><ArrowRight className="h-4 w-4"/></Link>
+          <Link href="/inquiries" className="flex items-center justify-between gap-3 rounded-xl border border-border-soft bg-white p-4 text-sm font-medium text-plum hover:border-primary/50"><span className="flex items-center gap-2"><MessageSquare className="h-5 w-5 text-primary"/> My inquiries</span><ArrowRight className="h-4 w-4"/></Link>
+        </div>
+      </div>
+    </main><Footer/></>
+  )
 
   const [
     { data: budgetData },

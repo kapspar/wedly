@@ -1,6 +1,6 @@
 'use client'
 
-import { safeRedirect, sharedPlanReturnPath } from '@/lib/auth/redirect'
+import { safeRedirect, accountSignupHref } from '@/lib/auth/redirect'
 
 import { Suspense, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -61,7 +61,7 @@ function LoginForm() {
     }
     const vendor = profile?.role === 'vendor'
     const home = isStaff ? '/admin' : vendor ? '/vendor/get-started' : '/dashboard'
-    const destination = redirect === '/dashboard' || redirect === '/onboarding'
+    const destination = redirect === '/dashboard' || (redirect === '/onboarding' && (isStaff || vendor))
       || (redirect.startsWith('/admin') && !isStaff)
       || (redirect === '/vendor/get-started' && isStaff)
       ? home : redirect
@@ -138,9 +138,8 @@ function LoginForm() {
 }
 
 function SignupLink() {
-  const returnPath = sharedPlanReturnPath(useSearchParams().get('redirect'))
-  const href = returnPath ? '/auth/signup?returnTo=' + encodeURIComponent(returnPath) : '/auth/signup'
-  return <p className="text-center text-sm text-muted mt-6">Don&apos;t have an account?{' '}<Link href={href} className="text-primary font-medium hover:text-plum">Start planning</Link></p>
+  const href = accountSignupHref(useSearchParams().get('redirect'))
+  return <p className="text-center text-sm text-muted mt-6">Don&apos;t have an account?{' '}<Link href={href} className="text-primary font-medium hover:text-plum">Create account</Link></p>
 }
 
 export default function LoginPage() {

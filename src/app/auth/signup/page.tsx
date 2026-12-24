@@ -2,7 +2,7 @@
 
 import { Suspense, useState, useEffect } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { sharedPlanReturnPath } from '@/lib/auth/redirect'
+import { accountReturnPath } from '@/lib/auth/redirect'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import posthog from 'posthog-js'
@@ -13,8 +13,8 @@ function SignupForm() {
   const router = useRouter()
   const isVendor = usePathname() === '/auth/signup/vendor'
   const searchParams = useSearchParams()
-  const returnPath = isVendor ? null : sharedPlanReturnPath(searchParams.get('returnTo'))
-  const destination = isVendor ? '/vendor/get-started' : returnPath ?? '/onboarding'
+  const returnPath = isVendor ? null : accountReturnPath(searchParams.get('returnTo'))
+  const destination = isVendor ? '/vendor/get-started' : returnPath ?? '/dashboard'
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -32,7 +32,7 @@ function SignupForm() {
       if (!active) return
       const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).single()
       if (profile?.role === 'vendor') router.replace('/vendor/get-started')
-      else if (!error && wedding && !isVendor) router.replace(returnPath ?? '/dashboard')
+      else if (!error && !isVendor) router.replace(returnPath === '/onboarding' && wedding ? '/dashboard' : returnPath ?? '/dashboard')
     }
     void checkExisting()
     return () => { active = false }
@@ -80,7 +80,7 @@ function SignupForm() {
       } else {
         const { data: wedding } = await supabase.from('weddings')
           .select('id').limit(1).maybeSingle()
-        router.replace(returnPath ?? (wedding ? '/dashboard' : '/onboarding'))
+        router.replace(returnPath === '/onboarding' && wedding ? '/dashboard' : destination)
       }
     } else {
       router.replace('/auth/check-email')
@@ -108,10 +108,10 @@ function SignupForm() {
             </span>
           </Link>
           <h1 className="font-[family-name:var(--font-heading)] text-3xl text-plum">
-            {isVendor ? 'Join PlanWedly as a vendor' : 'Start planning your wedding'}
+            {isVendor ? 'Join PlanWedly as a vendor' : 'Create your PlanWedly account'}
           </h1>
           <p className="text-sm text-muted mt-1">
-            {isVendor ? 'Create an account for your wedding business' : 'Create your free account and begin your journey'}
+            {isVendor ? 'Create an account for your wedding business' : returnPath?.startsWith('/vendor/') ? 'Sign up to contact or save your vendor. No wedding setup required.' : 'Find vendors or start planning your wedding whenever you are ready.'}
           </p>
         </div>
 
@@ -190,9 +190,9 @@ function SignupForm() {
           </Link>
         </p>
         <p className="text-center text-sm text-muted mt-3">
-          {isVendor ? 'Planning a wedding instead?' : 'Own a wedding business?'}{' '}
+          {isVendor ? 'Looking for wedding vendors instead?' : 'Own a wedding business?'}{' '}
           <Link href={isVendor ? '/auth/signup' : '/auth/signup/vendor'} className="text-primary font-medium hover:text-plum">
-            {isVendor ? 'Create a couple account' : 'Join as a vendor'}
+            {isVendor ? 'Create a free account' : 'Join as a vendor'}
           </Link>
         </p>
       </div>

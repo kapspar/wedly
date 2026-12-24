@@ -1,7 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
+import Link from 'next/link'
+import { accountSignupHref } from '@/lib/auth/redirect'
 import { Send } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import posthog from 'posthog-js'
@@ -16,7 +17,6 @@ interface Props {
 }
 
 export default function InquiryForm({ vendorId, vendorName, vendorSlug, userId }: Props) {
-  const router = useRouter()
   const [message, setMessage] = useState('')
   const [eventDate, setEventDate] = useState('')
   const [eventLocation, setEventLocation] = useState('')
@@ -30,15 +30,12 @@ export default function InquiryForm({ vendorId, vendorName, vendorSlug, userId }
     return (
       <div className="text-center py-4">
         <p className="text-sm text-charcoal/60 mb-3">
-          Sign in to send an inquiry to {vendorName}
+          Create a free account to send an inquiry to {vendorName}. No wedding setup needed.
         </p>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => router.push(`/auth/login?redirect=/vendor/${vendorSlug}`)}
-        >
-          Sign in
-        </Button>
+        <div className="flex flex-wrap justify-center gap-3">
+          <Link href={accountSignupHref('/vendor/' + vendorSlug + '#inquiry')} className="rounded-xl bg-plum px-4 py-2 text-sm font-medium text-white hover:bg-primary">Create account</Link>
+          <Link href={'/auth/login?redirect=' + encodeURIComponent('/vendor/' + vendorSlug + '#inquiry')} className="rounded-xl border border-border-soft px-4 py-2 text-sm font-medium text-plum hover:bg-primary-soft/30">Sign in</Link>
+        </div>
       </div>
     )
   }
@@ -89,7 +86,7 @@ export default function InquiryForm({ vendorId, vendorName, vendorSlug, userId }
         </div>
         <p className="text-sm font-medium text-charcoal mb-1">Inquiry sent!</p>
         <p className="text-xs text-charcoal/50">
-          Your message has been sent to {vendorName}. You can track it from your dashboard.
+          Your message has been sent to {vendorName}. You can track it in My inquiries.
         </p>
         <button
           onClick={() => setSuccess(false)}
@@ -106,14 +103,14 @@ export default function InquiryForm({ vendorId, vendorName, vendorSlug, userId }
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Input
           id="eventDate"
-          label="Event Date"
+          label="Event date (optional)"
           type="date"
           value={eventDate}
           onChange={(e) => setEventDate(e.target.value)}
         />
         <Input
           id="guestCount"
-          label="Guest Count"
+          label="Guest count (optional)"
           type="number"
           value={guestCount}
           onChange={(e) => setGuestCount(e.target.value)}
@@ -136,7 +133,7 @@ export default function InquiryForm({ vendorId, vendorName, vendorSlug, userId }
           id="message"
           value={message}
           onChange={(e) => setMessage(e.target.value)}
-          placeholder={`Tell ${vendorName} about your wedding and what you're looking for...`}
+          placeholder={`Tell ${vendorName} what you're looking for...`}
           rows={4}
           required
           className="w-full rounded-xl border border-peach-light bg-white px-4 py-2.5 text-sm text-charcoal placeholder:text-charcoal/40 focus:outline-none focus:ring-2 focus:ring-rose-gold/50 focus:border-rose-gold transition-colors resize-none"

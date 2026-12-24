@@ -92,11 +92,16 @@ export default async function VendorPage({ params, searchParams }: Props) {
     : { data: null }
 
   let isSaved = false
+  let shortlistWeddingId: string | null = null
   if (user && !preview) {
     const {data:wedding}=await supabase.from('weddings').select('id').limit(1).maybeSingle()
     if(wedding){
+      shortlistWeddingId = wedding.id
       const {data:saved}=await supabase.from('wedding_vendor_shortlist')
         .select('vendor_id').eq('wedding_id',wedding.id).eq('vendor_id',vendor.id).maybeSingle()
+      isSaved=!!saved
+    } else {
+      const {data:saved}=await supabase.from('saved_vendors').select('vendor_id').eq('couple_id',user.id).eq('vendor_id',vendor.id).maybeSingle()
       isSaved=!!saved
     }
   }
@@ -237,7 +242,7 @@ export default async function VendorPage({ params, searchParams }: Props) {
                   </div>
                 </div>
                 {!preview && <div className="flex flex-col items-start sm:items-end gap-3">
-                  <SaveVendorButton vendorId={vendor.id} initialSaved={isSaved} userId={user?.id} />
+                  <SaveVendorButton vendorId={vendor.id} vendorSlug={vendor.slug} initialSaved={isSaved} userId={user?.id} weddingId={shortlistWeddingId} />
                   {user && vendor.claimed_by !== user.id && (
                     <Link href={`/vendor/${vendor.slug}/review`}
                       className="inline-flex items-center justify-center rounded-xl border border-primary px-4 py-2 text-sm font-medium text-primary hover:bg-primary-soft/30 transition-colors">
@@ -329,7 +334,7 @@ export default async function VendorPage({ params, searchParams }: Props) {
 
               {/* Inquiry Form */}
               {!preview && <Card className="p-6 sm:p-8">
-                <h2 className="font-[family-name:var(--font-heading)] text-xl text-ink mb-2">
+                <h2 id="inquiry" className="scroll-mt-24 font-[family-name:var(--font-heading)] text-xl text-ink mb-2">
                   Send an Inquiry
                 </h2>
                 <p className="text-sm text-muted mb-5">

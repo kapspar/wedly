@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import { sharedPlanReturnPath } from '@/lib/auth/redirect'
 import { ArrowRight, ArrowLeft, Check } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
@@ -449,6 +450,10 @@ export default function OnboardingPage() {
               </Button>
             )}
           </div>
+          {!loading && !setupIncomplete && <div className="mt-5 border-t border-border-soft pt-4 text-center">
+            <Link href="/vendors" className="text-sm font-medium text-primary hover:underline" onClick={() => posthog.capture('onboarding_skipped')}>Skip for now — just browse vendors</Link>
+            <p className="mt-1 text-xs text-muted">You can start planning later from your dashboard.</p>
+          </div>}
         </Card>
       </div>
     </div>
