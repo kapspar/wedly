@@ -16,11 +16,11 @@ export default async function VendorAnalyticsDashboard({params}:{params:Promise<
   const {data:vendor,error:vendorError}=await admin.from('vendors')
     .select('id,name,claimed_by,is_claimed').eq('id',vendorId).maybeSingle()
   if(vendorError||!vendor?.is_claimed||vendor.claimed_by!==user.id)notFound()
-  const premium=(await vendorEntitlements([vendor])).get(vendor.id)?.premiumPreview??false
+  const premium=(await vendorEntitlements([vendor])).get(vendor.id)?.premiumAccess??false
   if(!premium)return <><Navbar/><main className="min-h-[70vh] bg-ivory px-4 py-12"><div className="mx-auto max-w-4xl">
     <Link href="/vendor/dashboard" className="text-sm text-primary underline">← Vendor dashboard</Link>
     <h1 className="mt-5 font-[family-name:var(--font-heading)] text-3xl text-plum">Vendor analytics</h1>
-    <p className="mt-3 rounded-xl bg-white p-6 text-sm text-muted">Analytics is available with Premium Preview. Your engagement events will be collected without storing visitor identities; analytics becomes visible when the subscription is active.</p>
+    <p className="mt-3 rounded-xl bg-white p-6 text-sm text-muted">Analytics is available with Premium. Your engagement events will be collected without storing visitor identities; analytics becomes visible when the subscription is active.</p>
   </div></main><Footer/></>
   const createdSince = new Date(new Date().getTime() - 30 * 86400000).toISOString()
   const since = createdSince.slice(0, 10)

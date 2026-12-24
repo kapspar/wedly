@@ -19,7 +19,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ phot
   const { data: vendor } = await admin.from('vendors')
     .select('id,is_claimed,claimed_by,is_published').eq('id', photo.vendor_id).maybeSingle()
   if (!vendor?.is_claimed || !vendor.claimed_by) return unavailable()
-  const isPublic = vendor.is_published && (await vendorEntitlements([vendor])).get(vendor.id)?.premiumPreview
+  const isPublic = vendor.is_published && (await vendorEntitlements([vendor])).get(vendor.id)?.premiumAccess
   if (!isPublic) {
     const client = await createClient()
     const { data: { user } } = await client.auth.getUser()

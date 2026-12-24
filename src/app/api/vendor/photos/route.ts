@@ -21,7 +21,7 @@ async function ownerContext(vendorId: string) {
 }
 
 async function canUploadExtra(vendor: NonNullable<Awaited<ReturnType<typeof ownerContext>>>['vendor']) {
-  return (await vendorEntitlements([vendor])).get(vendor.id)?.premiumPreview === true
+  return (await vendorEntitlements([vendor])).get(vendor.id)?.premiumAccess === true
 }
 
 export async function POST(request: Request) {
@@ -43,7 +43,7 @@ export async function POST(request: Request) {
   if (!context) return fail('Verified vendor ownership required.', 403)
   const { vendor, admin } = context
   if (slot !== 0 && !(await canUploadExtra(vendor))) {
-    return fail('An active Premium Preview subscription is required for additional images.', 403)
+    return fail('An active Premium subscription is required for additional images.', 403)
   }
 
   const mime = imageType(new Uint8Array(await file.slice(0, 24).arrayBuffer()))
@@ -110,7 +110,7 @@ export async function PATCH(request: Request) {
   if (typeof vendorId !== 'string' || !validOrder(current) || !validOrder(order)) return fail('Invalid photo order.', 400)
 
   const context = await ownerContext(vendorId)
-  if (!context || !(await canUploadExtra(context.vendor))) return fail('Verified owner with active Premium Preview required.', 403)
+  if (!context || !(await canUploadExtra(context.vendor))) return fail('Verified owner with active Premium required.', 403)
   const { data, error } = await context.admin.rpc('reorder_vendor_portfolio', {
     p_vendor_id: vendorId, p_owner_id: context.ownerId, p_current: current, p_order: order,
   })
@@ -119,6 +119,6 @@ export async function PATCH(request: Request) {
     return fail('Could not save the photo order.', 500)
   }
   if (data === 'conflict') return fail('The gallery changed. Refresh the page before reordering.', 409)
-  if (data !== 'ok') return fail('Verified owner with active Premium Preview required.', 403)
+  if (data !== 'ok') return fail('Verified owner with active Premium required.', 403)
   return NextResponse.json({ ok: true })
 }

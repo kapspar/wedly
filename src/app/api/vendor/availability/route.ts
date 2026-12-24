@@ -27,8 +27,8 @@ export async function POST(request:Request) {
     return NextResponse.json({error:'Verified listing ownership required'},{status:403})
   if(status!=='clear'){
     const privileges=await vendorEntitlements([vendor])
-    if(!privileges.get(vendor.id)?.premiumPreview)
-      return NextResponse.json({error:'Premium Preview subscription required to publish availability.'},{status:403})
+    if(!privileges.get(vendor.id)?.premiumAccess)
+      return NextResponse.json({error:'Premium subscription required to publish availability.'},{status:403})
   }
   if(status==='clear'){
     const {error}=await admin.from('vendor_availability').delete()

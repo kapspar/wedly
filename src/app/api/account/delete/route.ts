@@ -61,11 +61,12 @@ export async function POST(request: Request) {
 
     // Billing must be canceled in Stripe *before* deleting the account;
     // otherwise customers could be charged after losing their login.
-    const { data: subscriptions, error: subscriptionError } = await admin.from('vendor_subscriptions')
-      .select('vendor_id,stripe_customer_id,stripe_subscription_id,livemode').eq('owner_id',user.id)
+    const { data: billingRecords, error: subscriptionError } = await admin.from('vendor_subscriptions')
+      .select('vendor_id,stripe_customer_id,stripe_subscription_id,livemode,status').eq('owner_id',user.id)
     if (subscriptionError) throw subscriptionError
-    if ((subscriptions??[]).some(subscription=>subscription.livemode)) {
-      return NextResponse.json({error:'Live billing requires support review before account deletion.'},{status:409})
+    const subscriptions=(billingRecords??[]).filter(record=>!record.livemode)
+    if ((billingRecords??[]).some(record=>record.livemode && !['canceled','incomplete_expired'].includes(record.status))) {
+      return NextResponse.json({error:'Turn off auto-renewal in Manage billing and wait for your subscription to end, or contact support to close your account sooner.'},{status:409})
     }
     if ((subscriptions??[]).length) {
       const secret=process.env.STRIPE_SECRET_KEY
@@ -87,7 +88,7 @@ export async function POST(request: Request) {
             headers:{Authorization:'Bearer '+secret},cache:'no-store'
           })
           if(!response.ok) throw new Error('Stripe subscription lookup failed')
-          const data=await response.json() as {data:{id:string;status:string}[];has_more:boolean}
+          const data=await response.json() as {data:{id:string;status:string;livemode:boolean;metadata?:{owner_id?:string;vendor_id?:string}}[];has_more:boolean}
           for(const subscription of data.data) {
             if (['canceled','incomplete_expired'].includes(subscription.status)) continue
             if (subscription.status === 'incomplete') {
@@ -95,6 +96,9 @@ export async function POST(request: Request) {
               // don't silently delete the user while this exists.
               return NextResponse.json({error:'An unfinished checkout exists. Please retry once it expires.'},{status:409})
             }
+            if(subscription.livemode!==false || subscription.metadata?.owner_id!==user.id ||
+              !subscriptions.some(row=>row.vendor_id===subscription.metadata?.vendor_id && row.stripe_customer_id===customerId))
+              throw new Error('Unexpected subscription')
             const cancelled=await fetch('https://api.stripe.com/v1/subscriptions/'+encodeURIComponent(subscription.id),{
               method:'DELETE',headers:{Authorization:'Bearer '+secret},cache:'no-store'
             })

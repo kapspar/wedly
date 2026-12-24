@@ -86,7 +86,7 @@ export default async function VendorPage({ params, searchParams }: Props) {
   const listingBadges = (await vendorEntitlements([vendor])).get(vendor.id)
   const { data: photos } = await supabase.from('vendor_photos')
     .select('id,storage_path,storage_bucket,alt_text,sort_order').eq('vendor_id', vendor.id).lt('sort_order', galleryStart)
-  const { data: galleryPhotos } = listingBadges?.premiumPreview
+  const { data: galleryPhotos } = listingBadges?.premiumAccess
     ? await billingAdmin().from('vendor_photos').select('id,storage_path,storage_bucket,alt_text,sort_order')
       .eq('vendor_id', vendor.id).gte('sort_order', galleryStart).order('sort_order')
     : { data: null }
@@ -136,11 +136,11 @@ export default async function VendorPage({ params, searchParams }: Props) {
   const hasPhotos = !!bannerPhoto
 
   const today=new Date().toISOString().slice(0,10)
-  const {data:calendarEntries}=listingBadges?.premiumPreview?await billingAdmin().from('vendor_availability')
+  const {data:calendarEntries}=listingBadges?.premiumAccess?await billingAdmin().from('vendor_availability')
     .select('available_date,status').eq('vendor_id',vendor.id)
     .gte('available_date',today).order('available_date').limit(366):{data:[] as {available_date:string;status:string}[]}
 
-  const {data:premiumContent}=listingBadges?.premiumPreview?await billingAdmin().from('vendor_premium_profiles')
+  const {data:premiumContent}=listingBadges?.premiumAccess?await billingAdmin().from('vendor_premium_profiles')
     .select('packages,faqs,highlights,video_urls').eq('vendor_id',vendor.id).maybeSingle():
     {data:null}
 
@@ -222,7 +222,7 @@ export default async function VendorPage({ params, searchParams }: Props) {
                   <h1 className="font-[family-name:var(--font-heading)] text-2xl sm:text-3xl text-ink mb-2">
                     {vendor.name}
                   </h1>
-                  <div className="mb-3"><ListingBadges verified={listingBadges?.verified} premiumPreview={listingBadges?.premiumPreview} /></div>
+                  <div className="mb-3"><ListingBadges verified={listingBadges?.verified} premium={listingBadges?.premium} premiumPreview={listingBadges?.premiumPreview} /></div>
                   <div className="flex flex-wrap items-center gap-3">
                     <span className="flex items-center gap-1 text-sm text-muted">
                       <MapPin className="h-4 w-4 text-primary" />
@@ -281,7 +281,7 @@ export default async function VendorPage({ params, searchParams }: Props) {
               )}
 
               {/* Gallery */}
-              {listingBadges?.premiumPreview && galleryPhotos && galleryPhotos.length > 0 && (
+              {listingBadges?.premiumAccess && galleryPhotos && galleryPhotos.length > 0 && (
                 <Card className="p-6 sm:p-8">
                   <h2 className="font-[family-name:var(--font-heading)] text-xl text-ink mb-5">
                     Gallery
@@ -326,8 +326,8 @@ export default async function VendorPage({ params, searchParams }: Props) {
                   </ul>
                 </Card>
               )}
-              {listingBadges?.premiumPreview && premiumContent && <PremiumVendorDetails data={premiumContent as PremiumData}/>}
-              {listingBadges?.premiumPreview && !!calendarEntries?.length && <VendorAvailabilityCalendar initialEntries={calendarEntries} />}
+              {listingBadges?.premiumAccess && premiumContent && <PremiumVendorDetails data={premiumContent as PremiumData}/>}
+              {listingBadges?.premiumAccess && !!calendarEntries?.length && <VendorAvailabilityCalendar initialEntries={calendarEntries} />}
 
               {/* Only PlanWedly-moderated reviews; no public ratings for fewer than three. */}
               <PublicReviews reviews={publicReviews} count={approvedReviewCount} average={publicRatingAverage} slug={vendor.slug} readOnly={preview} />

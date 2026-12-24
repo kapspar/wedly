@@ -1,6 +1,7 @@
+import { portal as portalConfig } from '@/lib/billing/live'
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
-import { billingAdmin, stripePost, validOrigin } from '@/lib/billing/stripe'
+import { billingMode, billingAdmin, stripePost, validOrigin } from '@/lib/billing/stripe'
 
 export const runtime = 'nodejs'
 
@@ -13,6 +14,7 @@ export async function POST(request: Request) {
   }
 
   try {
+    const live=await billingMode()
     const supabase = await createClient()
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return NextResponse.json({ error: 'Sign in first' }, { status: 401 })
@@ -21,7 +23,7 @@ export async function POST(request: Request) {
     if (!vendor) return NextResponse.json({ error: 'Business ownership required' }, { status: 403 })
 
     const { data: subscription, error } = await billingAdmin().from('vendor_subscriptions')
-      .select('stripe_customer_id').eq('vendor_id', vendor.id).eq('owner_id', user.id).eq('livemode', false).maybeSingle()
+      .select('stripe_customer_id').eq('vendor_id', vendor.id).eq('owner_id', user.id).eq('livemode', live).maybeSingle()
     if (error) throw error
     if (!subscription?.stripe_customer_id) {
       return NextResponse.json({ error: 'No Stripe billing account for this listing' }, { status: 404 })
@@ -29,13 +31,14 @@ export async function POST(request: Request) {
     const form = new URLSearchParams()
     form.set('customer', subscription.stripe_customer_id)
     form.set('return_url', new URL(request.url).origin + '/vendor/dashboard')
-    const portal = await stripePost('billing_portal/sessions', form)
+    if(live) form.set('configuration',portalConfig)
+    const portal = await stripePost('billing_portal/sessions', form, live)
     if (!portal.url || !portal.url.startsWith('https://billing.stripe.com/')) {
       throw new Error('Stripe did not provide a billing portal URL.')
     }
     return NextResponse.json({ url: portal.url })
   } catch (error) {
-    console.error('Stripe test billing portal failed:', error instanceof Error ? error.message : 'unknown')
+    console.error('Stripe billing portal failed')
     return NextResponse.json({ error: 'Billing portal unavailable' }, { status: 503 })
   }
 }

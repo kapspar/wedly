@@ -1,6 +1,9 @@
+import { checkoutReady, stripeRead } from '@/lib/billing/stripe'
+import { validLivePrice, termsVersion } from '@/lib/billing/live'
+import { randomInt } from 'node:crypto'
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
-import { billingAdmin, stripePost, stripeTestConfig, validOrigin, type BillingInterval } from '@/lib/billing/stripe'
+import { billingMode, billingAdmin, stripePost, stripeConfig, validOrigin, type BillingInterval } from '@/lib/billing/stripe'
 
 export const runtime = 'nodejs'
 
@@ -14,6 +17,7 @@ export async function POST(request: Request) {
   }
 
   try {
+    const live=await billingMode()
     const supabase = await createClient()
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return NextResponse.json({ error: 'Sign in as a vendor first' }, { status: 401 })
@@ -21,9 +25,12 @@ export async function POST(request: Request) {
       .select('id').eq('id', vendorId).eq('claimed_by', user.id).eq('is_claimed', true).maybeSingle()
     if (!vendor) return NextResponse.json({ error: 'Verified business ownership required' }, { status: 403 })
 
+    if(!checkoutReady(live)) return NextResponse.json({error:'Checkout is unavailable.'},{status:503})
+    if(live && (payload as {terms?:string}).terms!==termsVersion)
+      return NextResponse.json({error:'Please review and accept the subscription terms.'},{status:400})
     const admin = billingAdmin()
     const { data: existing, error: lookupError } = await admin.from('vendor_subscriptions')
-      .select('status,stripe_customer_id,owner_id').eq('vendor_id', vendorId).eq('livemode', false).maybeSingle()
+      .select('status,stripe_customer_id,owner_id').eq('vendor_id', vendorId).eq('livemode', live).maybeSingle()
     if (lookupError) throw lookupError
     if (existing && existing.owner_id !== user.id) {
       return NextResponse.json({ error: 'Billing ownership needs support review before checkout.' }, { status: 409 })
@@ -34,7 +41,11 @@ export async function POST(request: Request) {
 
     // Check Stripe directly as well as Supabase. Subscription webhooks can be
     // delayed, so the local record alone is not sufficient for paid checkout.
-    const config = stripeTestConfig()
+    const config = stripeConfig(live)
+    if(live) {
+      const price=await stripeRead<Parameters<typeof validLivePrice>[0]>('prices/'+(interval==='month'?config.monthPrice:config.yearPrice),true)
+      if(!validLivePrice(price,interval)) throw new Error('Invalid live price')
+    }
     const search = new URL('https://api.stripe.com/v1/subscriptions/search')
     search.searchParams.set('query', `metadata['vendor_id']:'${vendorId}'`)
     search.searchParams.set('limit', '100')
@@ -49,30 +60,35 @@ export async function POST(request: Request) {
     }
     // Fail closed rather than potentially creating a duplicate if the query
     // is incomplete. In normal operation there are far fewer than 100.
-    if (found.has_more) throw new Error('Subscription lookup needs manual review.')
+    if (!Array.isArray(found.data) || found.has_more) throw new Error('Subscription lookup needs manual review.')
     if (found.data?.some(subscription =>
       subscription.items?.data?.some(item =>
         item.price?.id === config.monthPrice || item.price?.id === config.yearPrice
       ) && !['canceled', 'incomplete_expired'].includes(subscription.status)
     )) {
       return NextResponse.json({
-        error: 'An active or pending Stripe subscription already exists for this business. Use Manage test billing.',
+        error: 'An active or pending Stripe subscription already exists for this business. Use Manage billing.',
       }, { status: 409 })
     }
 
     // One atomic reservation per listing. This closes the window in which
     // multiple checkouts could be opened before their webhooks were delivered.
     const { data: reservationToken, error: reservationError } = await admin.rpc(
-      'reserve_vendor_checkout', { p_vendor_id: vendorId, p_owner_id: user.id }
+      'reserve_vendor_checkout_mode', { p_live:live, p_vendor_id: vendorId, p_owner_id: user.id }
     )
     if (reservationError) throw reservationError
     if (!reservationToken) {
       return NextResponse.json({
-        error: 'A test checkout is already open for this business. Complete it or retry after the 35-minute reservation expires.',
+        error: 'A checkout is already open for this business. Complete it or retry after the 35-minute reservation expires.',
       }, { status: 409 })
     }
 
     const form = new URLSearchParams()
+    form.set('integration_identifier','planwedly_'+Array.from({length:8},()=>String.fromCharCode(97+randomInt(26))).join(''))
+    if(live) {
+      form.set('subscription_data[metadata][terms]',termsVersion)
+      form.set('adaptive_pricing[enabled]','false')
+    }
     form.set('mode', 'subscription')
     form.set('line_items[0][price]', interval === 'month' ? config.monthPrice : config.yearPrice)
     form.set('line_items[0][quantity]', '1')
@@ -91,24 +107,24 @@ export async function POST(request: Request) {
     form.set('expires_at', String(Math.floor(Date.now() / 1000) + 31 * 60))
     let session: { id: string; url?: string }
     try {
-      session = await stripePost('checkout/sessions', form,
-        'pw-test-checkout-' + vendorId + '-' + reservationToken)
-      if (!session.url || !session.url.startsWith('https://checkout.stripe.com/')) {
+      session = await stripePost('checkout/sessions', form, live,
+        (live?'pw-live-checkout-':'pw-test-checkout-') + vendorId + '-' + reservationToken)
+      if (!session.id?.startsWith(live?'cs_live_':'cs_test_') || !session.url || !session.url.startsWith('https://checkout.stripe.com/')) {
         throw new Error('Stripe did not provide a checkout URL.')
       }
     } catch (error) {
       // Failed Stripe requests should not block a new checkout for 35 minutes.
-      await admin.from('vendor_checkout_reservations').delete()
-        .eq('vendor_id', vendorId).eq('livemode', false).eq('reservation_token', reservationToken)
+      if(!live) await admin.from('vendor_checkout_reservations').delete()
+        .eq('vendor_id', vendorId).eq('livemode', live).eq('reservation_token', reservationToken)
       throw error
     }
     const { error: saveError } = await admin.from('vendor_checkout_reservations')
       .update({ stripe_session_id: session.id })
-      .eq('vendor_id', vendorId).eq('livemode', false).eq('reservation_token', reservationToken)
+      .eq('vendor_id', vendorId).eq('livemode', live).eq('reservation_token', reservationToken).select('vendor_id').single()
     if (saveError) throw saveError
     return NextResponse.json({ url: session.url })
   } catch (error) {
-    console.error('Stripe test checkout failed:', error instanceof Error ? error.message : 'unknown')
-    return NextResponse.json({ error: 'Test checkout unavailable. Verify Stripe test configuration.' }, { status: 503 })
+    console.error('Stripe checkout failed')
+    return NextResponse.json({ error: 'Checkout is temporarily unavailable.' }, { status: 503 })
   }
 }

@@ -75,8 +75,8 @@ export async function POST(request:Request){
     .select('id,claimed_by,is_claimed').eq('id',vendorId).maybeSingle()
   if(vendorError||!vendor?.is_claimed||vendor.claimed_by!==user.id)
     return NextResponse.json({error:'Verified listing owner required'},{status:403})
-  if(!(await vendorEntitlements([vendor])).get(vendor.id)?.premiumPreview)
-    return NextResponse.json({error:'Active Premium Preview subscription required'},{status:403})
+  if(!(await vendorEntitlements([vendor])).get(vendor.id)?.premiumAccess)
+    return NextResponse.json({error:'Active Premium subscription required'},{status:403})
   const {error}=await admin.from('vendor_premium_profiles').upsert({
     vendor_id:vendor.id,owner_id:user.id,packages,faqs,highlights,
     video_urls:videoUrls,updated_at:new Date().toISOString()

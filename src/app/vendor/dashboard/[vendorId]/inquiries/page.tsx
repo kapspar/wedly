@@ -39,7 +39,7 @@ export default async function VendorLeadInbox({ params, searchParams }: {
     .select('id,name,claimed_by,is_claimed').eq('id', vendorId).eq('claimed_by', user.id).eq('is_claimed', true).maybeSingle()
   if (!vendor) notFound()
 
-  const premium = (await vendorEntitlements([vendor])).get(vendor.id)?.premiumPreview ?? false
+  const premium = (await vendorEntitlements([vendor])).get(vendor.id)?.premiumAccess ?? false
   const search = await searchParams
   const filter = inboxFilter(search.filter, premium)
   const page = inboxPage(search.page)
@@ -91,7 +91,7 @@ export default async function VendorLeadInbox({ params, searchParams }: {
         {label}
       </Link>)}
     </nav>
-    {!premium && <p className="mt-4 text-sm text-muted">Premium Preview adds lead stages, private notes, and follow-up dates.</p>}
+    {!premium && <p className="mt-4 text-sm text-muted">Premium adds lead stages, private notes, and follow-up dates.</p>}
     {(contacts.error || leads.error || metrics.error) && <p role="alert" className="mt-4 text-sm text-red-700">Some inbox information is unavailable. Refresh to try again.</p>}
     {inbox.error ? <p role="alert" className="mt-5 text-sm text-red-700">Could not load inquiries.</p> : <div className="mt-5 space-y-3">
       {entries.map(item => {
